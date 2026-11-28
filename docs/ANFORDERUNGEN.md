@@ -56,6 +56,10 @@ herausfiltern.
 
 ## 4. Was in der Melodie vorkommen kann
 
+- **Immer Violinschlüssel** (Marlo, 29.11.). Die Melodie liegt also etwa zwischen g (G3) und
+  c''' (C6), meist zwischen c' und a''. Folgerung: Ein Anfangston „E2“ in Marlos Material ist das
+  zweigestrichene e (e² = e'' = E5) und nicht das tiefe E2 (82 Hz) der wissenschaftlichen
+  Schreibweise.
 - Notenwerte: Ganze, Halbe, Viertel, Achtel (eher selten), Sechzehntel (unwahrscheinlich, aber möglich)
 - Punktierungen, Triolen, Synkopen (auch über den Taktstrich, also Überbindungen), Pausen
 - Dur (sehr wahrscheinlich) und Moll

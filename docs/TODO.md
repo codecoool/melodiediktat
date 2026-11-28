@@ -79,3 +79,7 @@ Jeder Meilenstein endet mit grünen Tests, Push und aktualisiertem `ENTWICKLUNGS
       „e'' = e² (E5)“ und „E (E2)“, damit keine Verwechslung möglich ist.
       Die Oktave dann in der Analyse nutzen (Oktavprüfung, Warnung bei Abweichung).
       Der Anfangston bleibt Pflicht (keine Option „nicht angegeben“, so von Marlo entschieden).
+      Da immer Violinschlüssel: Auswahl auf den Violinschlüssel-Bereich beschränken (etwa g bis c''').
+      Achtung: „E2“ in Marlos Material bedeutet e² = e'' (E5).
+- [ ] **Violinschlüssel als Vorwissen nutzen**: Töne weit unter g (G3) sind fast sicher keine Melodie
+      (Sprechstimme, Kadenz-Bass). Den Tonlagen-Filter und die Oktavwahl darauf abstimmen.
