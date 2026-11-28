@@ -105,6 +105,7 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
   const uncertainties: Uncertainty[] = [];
   let score: Score | null = null;
   let abc = '';
+  let bpm = 0;
   if (structure && structure.ref.length >= 2) {
     const rh = quantize(structure, barLength(settings.meter), settings.pickup.value);
     lap('rhythm');
@@ -126,6 +127,8 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
       if (a % 3 !== 0 || b % 3 !== 0) n.tuplet = 3;
     }
     score = { key: settings.key, meter: settings.meter, pickup: settings.pickup, bars: rh.bars, notes };
+    const taus = [...rh.tau].sort((a, b) => a - b);
+    bpm = Math.round(60 / taus[Math.floor(taus.length / 2)]!);
     abc = toAbc(score);
     for (const b of rh.uncertainBars) uncertainties.push({ bar: b, message: `Takt ${b}: Rhythmus unsicher` });
     // Plausibilität der Angaben
@@ -154,7 +157,7 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
     poly: c.poly,
   }));
   progress?.(1, 'Fertig');
-  return { score, abc, warnings, uncertainties, debug: { events, candidates: cands, passes, structure, timings } };
+  return { score, abc, warnings, uncertainties, debug: { events, candidates: cands, passes, structure, timings, bpm } };
 }
 
 const GERMAN: Record<string, string> = {

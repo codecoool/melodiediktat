@@ -55,7 +55,7 @@ interface Ev {
   tieNext: boolean;
 }
 
-export function toAbc(score: Score, title = 'Erkannte Melodie'): string {
+export function toAbc(score: Score, title = ''): string {
   const BL = (score.meter.num * 4 * U) / score.meter.den;
   const P = Math.round(score.pickup.value * U);
   const sig = keySignature(score.key);
@@ -135,5 +135,6 @@ export function toAbc(score: Score, title = 'Erkannte Melodie'): string {
     barTexts.push(parts.join(' '));
   }
   const body = barTexts.join(' | ') + ' |]';
-  return `X:1\nT:${title}\nM:${score.meter.num}/${score.meter.den}\nL:1/8\nK:${abcKeyName(score.key)}\n${body}\n`;
+  const t = title ? `T:${title}\n` : '';
+  return `X:1\n${t}M:${score.meter.num}/${score.meter.den}\nL:1/8\nK:${abcKeyName(score.key)}\n${body}\n`;
 }

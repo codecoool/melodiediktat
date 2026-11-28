@@ -54,7 +54,7 @@ function score(key: Key, notes: Array<[number, number, number | null]>): Score {
 }
 
 function body(abc: string): string {
-  return abc.trim().split('\n').slice(5).join(' ');
+  return abc.trim().split('\n').slice(4).join(' ');
 }
 
 function parsesCleanly(abc: string): boolean {

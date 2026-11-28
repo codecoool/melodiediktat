@@ -1,151 +1,210 @@
-import { PitchDetector } from 'pitchy';
+/** Melodiediktat – Oberfläche: Angaben → Aufnahme → Auswertung → Auflösen. */
 import { registerSW } from 'virtual:pwa-register';
-import { MicrophoneError, openMicrophone, rms, toDbfs, type MicInput } from './audio/microphone';
-import {
-  centsFromNearest,
-  frequencyToMidi,
-  midiToAbcPitch,
-  midiToGerman,
-  midiToScientific,
-} from './music/notes';
+import { MicrophoneError } from './audio/microphone';
+import { play, stop as stopPlayback, type PlayNote } from './audio/playback';
+import { decodeFile, Recorder, type Recording } from './audio/recorder';
+import { encodeWav } from './audio/wav';
+import { fillSettings, loadStored, store, toSettings, type StoredSettings } from './ui/settings';
+import { mountMicTest } from './ui/mictest';
+import type { WorkerRequest, WorkerResponse } from './worker';
 import './style.css';
 
 registerSW({ immediate: true });
 
-// Ab diesem Pegel und dieser Klarheit gilt ein Ton als erkannt.
-const MIN_DBFS = -55;
-const MIN_CLARITY = 0.9;
-// Klaviertöne, die in Diktaten realistisch vorkommen (A0 bis C8 wäre der ganze Flügel).
-const MIN_HZ = 50;
-const MAX_HZ = 2100;
-
-function el<T extends HTMLElement>(id: string): T {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Element #${id} fehlt`);
-  return node as T;
-}
-
-const ui = {
-  toggle: el<HTMLButtonElement>('toggle'),
-  error: el<HTMLParagraphElement>('error'),
-  german: el('note-german'),
-  scientific: el('note-scientific'),
-  abc: el('note-abc'),
-  freq: el('freq'),
-  cents: el('cents'),
-  clarity: el('clarity'),
-  needle: el('tuner-needle'),
-  meterFill: el('meter-fill'),
-  levelDb: el('level-db'),
-  diag: el<HTMLDListElement>('diag-list'),
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`#${id} fehlt`);
+  return el as T;
 };
 
-let mic: MicInput | null = null;
-let rafId = 0;
-
-function showError(message: string | null): void {
-  ui.error.hidden = message === null;
-  ui.error.textContent = message ?? '';
+type Screen = 'setup' | 'record' | 'analyze' | 'done' | 'result';
+function show(s: Screen): void {
+  for (const id of ['setup', 'record', 'analyze', 'done', 'result'] as const) $(`screen-${id}`).hidden = id !== s;
+  window.scrollTo(0, 0);
 }
 
-function resetNote(): void {
-  ui.german.textContent = '–';
-  ui.scientific.textContent = '–';
-  ui.abc.textContent = '–';
-  ui.freq.textContent = '–';
-  ui.cents.textContent = '–';
-  ui.clarity.textContent = '–';
-  ui.needle.style.setProperty('--offset', '0');
-  ui.german.classList.remove('active');
+// ---------- Angaben ----------
+const keySel = $<HTMLSelectElement>('set-key');
+const startSel = $<HTMLSelectElement>('set-start');
+const meterSel = $<HTMLSelectElement>('set-meter');
+const pickupSel = $<HTMLSelectElement>('set-pickup');
+fillSettings(keySel, startSel);
+const stored = loadStored();
+if (stored) {
+  keySel.value = stored.key;
+  startSel.value = stored.start;
+  meterSel.value = stored.meter;
+  pickupSel.value = stored.pickup;
 }
-
-function renderDiagnostics(extra: Record<string, string> = {}): void {
-  const rows: Record<string, string> = {
-    Build: __BUILD_ID__,
-    'Sicherer Kontext (HTTPS)': window.isSecureContext ? 'ja' : 'nein',
-    'Als App installiert': window.matchMedia('(display-mode: standalone)').matches ? 'ja' : 'nein',
-    ...extra,
-    Browser: navigator.userAgent,
-  };
-  ui.diag.replaceChildren(
-    ...Object.entries(rows).flatMap(([k, v]) => {
-      const dt = document.createElement('dt');
-      dt.textContent = k;
-      const dd = document.createElement('dd');
-      dd.textContent = v;
-      return [dt, dd];
-    }),
-  );
-}
-
-function startLoop(input: MicInput): void {
-  const detector = PitchDetector.forFloat32Array(input.analyser.fftSize);
-  const buffer = new Float32Array(detector.inputLength);
-  const sampleRate = input.context.sampleRate;
-
-  const tick = (): void => {
-    input.analyser.getFloatTimeDomainData(buffer);
-    const db = toDbfs(rms(buffer));
-    const meter = Math.min(1, Math.max(0, (db + 80) / 80));
-    ui.meterFill.style.transform = `scaleX(${meter})`;
-    ui.levelDb.textContent = `${db.toFixed(0)} dB`;
-
-    const [hz, clarity] = detector.findPitch(buffer, sampleRate);
-    if (db >= MIN_DBFS && clarity >= MIN_CLARITY && hz >= MIN_HZ && hz <= MAX_HZ) {
-      const midiExact = frequencyToMidi(hz);
-      const midi = Math.round(midiExact);
-      const cents = centsFromNearest(midiExact);
-      ui.german.textContent = midiToGerman(midi);
-      ui.german.classList.add('active');
-      ui.scientific.textContent = midiToScientific(midi);
-      ui.abc.textContent = midiToAbcPitch(midi);
-      ui.freq.textContent = `${hz.toFixed(1)} Hz`;
-      ui.cents.textContent = `${cents >= 0 ? '+' : ''}${cents.toFixed(0)} ct`;
-      ui.clarity.textContent = clarity.toFixed(2);
-      ui.needle.style.setProperty('--offset', String(cents / 50));
-    } else {
-      ui.german.classList.remove('active');
-    }
-    rafId = requestAnimationFrame(tick);
-  };
-  rafId = requestAnimationFrame(tick);
-}
-
-async function start(): Promise<void> {
-  showError(null);
-  ui.toggle.disabled = true;
-  try {
-    mic = await openMicrophone(2048);
-    const settings = mic.stream.getAudioTracks()[0]?.getSettings() ?? {};
-    renderDiagnostics({
-      Abtastrate: `${mic.context.sampleRate} Hz`,
-      Fenstergröße: `${mic.analyser.fftSize} Samples (${((mic.analyser.fftSize / mic.context.sampleRate) * 1000).toFixed(0)} ms)`,
-      'Echo-Unterdrückung': String(settings.echoCancellation ?? 'unbekannt'),
-      Rauschunterdrückung: String(settings.noiseSuppression ?? 'unbekannt'),
-      'Autom. Verstärkung': String(settings.autoGainControl ?? 'unbekannt'),
-    });
-    startLoop(mic);
-    ui.toggle.textContent = 'Mikrofon stoppen';
-  } catch (err) {
-    showError(err instanceof MicrophoneError ? err.message : `Unerwarteter Fehler: ${String(err)}`);
-    mic = null;
-  } finally {
-    ui.toggle.disabled = false;
-  }
-}
-
-async function stop(): Promise<void> {
-  cancelAnimationFrame(rafId);
-  await mic?.stop();
-  mic = null;
-  resetNote();
-  ui.meterFill.style.transform = 'scaleX(0)';
-  ui.levelDb.textContent = '–';
-  ui.toggle.textContent = 'Mikrofon starten';
-}
-
-ui.toggle.addEventListener('click', () => {
-  void (mic ? stop() : start());
+const currentStored = (): StoredSettings => ({ key: keySel.value, start: startSel.value, meter: meterSel.value, pickup: pickupSel.value });
+for (const el of [keySel, startSel, meterSel, pickupSel]) el.addEventListener('change', () => store(currentStored()));
+// Tonartwechsel: Anfangston wieder auf „Grundton“ setzen
+keySel.addEventListener('change', () => {
+  startSel.value = 'auto';
+  store(currentStored());
 });
 
-renderDiagnostics();
+mountMicTest($('mic-test-body'));
+$('build-id').textContent = `Version ${__BUILD_ID__}`;
+
+function setupError(msg: string | null): void {
+  const el = $('setup-error');
+  el.hidden = !msg;
+  el.textContent = msg ?? '';
+}
+
+// ---------- Aufnahme ----------
+let recorder: Recorder | null = null;
+let recording: Recording | null = null;
+let timer = 0;
+
+$('btn-record').addEventListener('click', async () => {
+  setupError(null);
+  recorder = new Recorder();
+  try {
+    await recorder.start();
+  } catch (e) {
+    recorder = null;
+    setupError(e instanceof MicrophoneError ? e.message : `Aufnahme nicht möglich: ${String(e)}`);
+    return;
+  }
+  show('record');
+  const tick = () => {
+    if (!recorder) return;
+    const s = Math.floor(recorder.seconds);
+    $('rec-time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const db = recorder.level();
+    $('rec-meter').style.transform = `scaleX(${Math.min(1, Math.max(0, (db + 70) / 70))})`;
+    timer = requestAnimationFrame(tick);
+  };
+  timer = requestAnimationFrame(tick);
+});
+
+$('btn-stop').addEventListener('click', async () => {
+  if (!recorder) return;
+  cancelAnimationFrame(timer);
+  const r = recorder;
+  recorder = null;
+  recording = await r.stop();
+  void runAnalysis(recording);
+});
+
+$<HTMLInputElement>('file-input').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  setupError(null);
+  try {
+    recording = await decodeFile(file);
+  } catch {
+    setupError('Die Datei konnte nicht gelesen werden. Unterstützt werden z. B. WAV, MP3, M4A, OGG.');
+    return;
+  }
+  void runAnalysis(recording);
+});
+
+// ---------- Auswertung ----------
+type Done = Extract<WorkerResponse, { type: 'done' }>;
+let result: Done | null = null;
+
+function runAnalysis(rec: Recording): Promise<void> {
+  show('analyze');
+  $('progress-fill').style.transform = 'scaleX(0)';
+  $('progress-stage').textContent = '';
+  return new Promise((resolve) => {
+    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    const settings = toSettings(currentStored());
+    const req: WorkerRequest = {
+      samples: rec.samples.slice(),
+      sampleRate: rec.sampleRate,
+      settings: { ...settings, pickup: settings.pickup.toJSON() },
+    };
+    worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
+      const m = e.data;
+      if (m.type === 'progress') {
+        $('progress-fill').style.transform = `scaleX(${m.fraction})`;
+        $('progress-stage').textContent = m.stage;
+        return;
+      }
+      worker.terminate();
+      if (m.type === 'error') {
+        show('setup');
+        setupError(`Fehler bei der Auswertung: ${m.message}`);
+      } else {
+        result = m;
+        show('done');
+      }
+      resolve();
+    };
+    worker.postMessage(req, [req.samples.buffer]);
+  });
+}
+
+// ---------- Auflösen ----------
+$('btn-reveal').addEventListener('click', async () => {
+  if (!result) return;
+  show('result');
+  const warn = $('result-warnings');
+  warn.hidden = result.warnings.length === 0;
+  warn.replaceChildren(...result.warnings.map((w) => Object.assign(document.createElement('p'), { textContent: '⚠ ' + w })));
+  $('abc-code').textContent = result.abc || '(keine Melodie erkannt)';
+  const ul = $('result-uncertain');
+  ul.replaceChildren(...result.uncertainties.map((u) => Object.assign(document.createElement('li'), { textContent: u.message })));
+  $('result-info').textContent =
+    `${result.bars} Takte · ${result.passes} Durchgänge erkannt · Tempo ≈ ${result.bpm} BPM · Auswertung ${(result.ms / 1000).toFixed(1)} s`;
+  const notation = $('notation');
+  notation.textContent = '';
+  if (result.abc) {
+    try {
+      const { default: abcjs } = await import('abcjs');
+      abcjs.renderAbc(notation, result.abc, { responsive: 'resize', paddingtop: 0, paddingbottom: 0, paddingleft: 0, paddingright: 0 });
+    } catch {
+      notation.textContent = 'Notenbild konnte nicht gezeichnet werden.';
+    }
+  }
+});
+
+$('btn-play').addEventListener('click', () => {
+  if (!result) return;
+  const notes: PlayNote[] = result.notes
+    .filter((n) => !n.rest && n.midi !== undefined)
+    .map((n) => ({ start: n.start[0] / n.start[1], dur: n.dur[0] / n.dur[1], midi: n.midi! }));
+  if (notes.length) play(notes, result.bpm || 80);
+});
+
+$('btn-copy').addEventListener('click', async () => {
+  if (!result?.abc) return;
+  try {
+    await navigator.clipboard.writeText(result.abc);
+    $('btn-copy').textContent = 'Kopiert ✓';
+    setTimeout(() => ($('btn-copy').textContent = 'ABC kopieren'), 1500);
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($('abc-code'));
+    getSelection()?.removeAllRanges();
+    getSelection()?.addRange(range);
+  }
+});
+
+// ---------- Speichern / Neu ----------
+function saveRecording(): void {
+  if (!recording) return;
+  const blob = encodeWav(recording.samples, recording.sampleRate);
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `diktat-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.wav`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+$('btn-save-1').addEventListener('click', saveRecording);
+$('btn-save-2').addEventListener('click', saveRecording);
+const reset = () => {
+  stopPlayback();
+  result = null;
+  show('setup');
+};
+$('btn-new-1').addEventListener('click', reset);
+$('btn-new-2').addEventListener('click', reset);

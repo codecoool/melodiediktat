@@ -10,41 +10,104 @@
   </head>
   <body>
     <main class="app">
-      <header>
+      <header class="top">
         <h1>Melodiediktat</h1>
-        <p class="sub">Setup-Test: Mikrofon &amp; Tonerkennung</p>
       </header>
 
-      <section class="note-card" aria-live="polite">
-        <div id="note-german" class="note-big">–</div>
-        <div class="note-meta">
-          <span id="note-scientific">–</span>
-          <span>ABC: <code id="note-abc">–</code></span>
+      <!-- 1. Angaben -->
+      <section id="screen-setup" class="screen">
+        <p class="hint">Angaben zum Diktat, dann Aufnahme starten und das Handy nahe ans Klavier legen.</p>
+        <div class="form">
+          <label>Tonart
+            <select id="set-key"></select>
+          </label>
+          <label>Anfangston
+            <select id="set-start"></select>
+          </label>
+          <div class="row">
+            <label>Taktart
+              <select id="set-meter">
+                <option value="4/4">4/4</option>
+                <option value="3/4">3/4</option>
+                <option value="2/4">2/4</option>
+                <option value="2/2">2/2</option>
+                <option value="6/8">6/8</option>
+              </select>
+            </label>
+            <label>Auftakt
+              <select id="set-pickup">
+                <option value="0/1">kein Auftakt</option>
+                <option value="1/2">1 Achtel</option>
+                <option value="1/1">1 Viertel</option>
+                <option value="3/2">punktierte Viertel</option>
+                <option value="2/1">2 Viertel</option>
+                <option value="3/1">3 Viertel</option>
+              </select>
+            </label>
+          </div>
         </div>
-        <div class="tuner" aria-hidden="true">
-          <div class="tuner-center"></div>
-          <div id="tuner-needle" class="tuner-needle"></div>
+        <button id="btn-record" class="primary big" type="button">● Aufnahme starten</button>
+        <label class="file-btn">
+          Audiodatei auswerten …
+          <input id="file-input" type="file" accept="audio/*" hidden />
+        </label>
+        <p id="setup-error" class="error" role="alert" hidden></p>
+        <details class="diag" id="mic-test">
+          <summary>Mikrofon testen</summary>
+          <div id="mic-test-body"></div>
+        </details>
+      </section>
+
+      <!-- 2. Aufnahme -->
+      <section id="screen-record" class="screen" hidden>
+        <div class="rec-indicator"><span class="dot"></span> Aufnahme läuft</div>
+        <div id="rec-time" class="rec-time">0:00</div>
+        <div class="meter"><div id="rec-meter" class="meter-fill"></div></div>
+        <p class="hint">Der Bildschirm bleibt an. Kadenz, Reden und Wiederholungen sind kein Problem – einfach alles aufnehmen.</p>
+        <button id="btn-stop" class="primary big danger" type="button">■ Stopp und auswerten</button>
+      </section>
+
+      <!-- 3. Auswertung -->
+      <section id="screen-analyze" class="screen" hidden>
+        <p class="hint">Werte aus …</p>
+        <div class="progress"><div id="progress-fill" class="progress-fill"></div></div>
+        <p id="progress-stage" class="muted"></p>
+      </section>
+
+      <!-- 4. Fertig (Lösung noch verdeckt) -->
+      <section id="screen-done" class="screen" hidden>
+        <div class="done-card">
+          <div class="done-icon">✓</div>
+          <h2>Fertig ausgewertet</h2>
+          <p>Schreib jetzt deine Lösung auf. Wenn du so weit bist, tippe auf „Auflösen“.</p>
         </div>
-        <div class="readouts">
-          <div><span class="label">Frequenz</span><span id="freq">–</span></div>
-          <div><span class="label">Abweichung</span><span id="cents">–</span></div>
-          <div><span class="label">Klarheit</span><span id="clarity">–</span></div>
+        <button id="btn-reveal" class="primary big" type="button">Auflösen</button>
+        <div class="row">
+          <button id="btn-save-1" class="secondary" type="button">Aufnahme speichern</button>
+          <button id="btn-new-1" class="secondary" type="button">Neues Diktat</button>
         </div>
       </section>
 
-      <section class="level">
-        <span class="label">Pegel</span>
-        <div class="meter"><div id="meter-fill" class="meter-fill"></div></div>
-        <span id="level-db" class="db">–</span>
+      <!-- 5. Ergebnis -->
+      <section id="screen-result" class="screen" hidden>
+        <div id="result-warnings" class="warnings" hidden></div>
+        <div id="notation" class="notation"></div>
+        <div class="row">
+          <button id="btn-play" class="secondary" type="button">▶ Abspielen</button>
+          <button id="btn-copy" class="secondary" type="button">ABC kopieren</button>
+        </div>
+        <pre id="abc-code" class="abc"></pre>
+        <ul id="result-uncertain" class="uncertain"></ul>
+        <p id="result-info" class="muted small"></p>
+        <div class="row">
+          <button id="btn-save-2" class="secondary" type="button">Aufnahme speichern</button>
+          <button id="btn-new-2" class="secondary" type="button">Neues Diktat</button>
+        </div>
       </section>
 
-      <button id="toggle" class="primary" type="button">Mikrofon starten</button>
-      <p id="error" class="error" role="alert" hidden></p>
-
-      <details class="diag">
-        <summary>Diagnose</summary>
-        <dl id="diag-list"></dl>
-      </details>
+      <footer class="foot muted small">
+        <span id="build-id"></span> · Aufnahmen bleiben auf diesem Gerät.
+      </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

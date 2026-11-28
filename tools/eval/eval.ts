@@ -146,7 +146,7 @@ for (const set of sets) {
     }
     if (verbose) {
       console.log('  Lösung:  ' + truth.abc.split('\n').slice(4).join(' ').trim());
-      console.log('  Erkannt: ' + res.abc.split('\n').slice(4).join(' ').trim());
+      console.log('  Erkannt: ' + res.abc.split('\n').slice(3).join(' ').trim());
       if (res.warnings.length) console.log('  Warnungen: ' + res.warnings.join(' / '));
     }
   }
