@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#11131a" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>Melodiediktat</title>
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <h1>Melodiediktat</h1>
+        <p class="sub">Setup-Test: Mikrofon &amp; Tonerkennung</p>
+      </header>
+
+      <section class="note-card" aria-live="polite">
+        <div id="note-german" class="note-big">–</div>
+        <div class="note-meta">
+          <span id="note-scientific">–</span>
+          <span>ABC: <code id="note-abc">–</code></span>
+        </div>
+        <div class="tuner" aria-hidden="true">
+          <div class="tuner-center"></div>
+          <div id="tuner-needle" class="tuner-needle"></div>
+        </div>
+        <div class="readouts">
+          <div><span class="label">Frequenz</span><span id="freq">–</span></div>
+          <div><span class="label">Abweichung</span><span id="cents">–</span></div>
+          <div><span class="label">Klarheit</span><span id="clarity">–</span></div>
+        </div>
+      </section>
+
+      <section class="level">
+        <span class="label">Pegel</span>
+        <div class="meter"><div id="meter-fill" class="meter-fill"></div></div>
+        <span id="level-db" class="db">–</span>
+      </section>
+
+      <button id="toggle" class="primary" type="button">Mikrofon starten</button>
+      <p id="error" class="error" role="alert" hidden></p>
+
+      <details class="diag">
+        <summary>Diagnose</summary>
+        <dl id="diag-list"></dl>
+      </details>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
