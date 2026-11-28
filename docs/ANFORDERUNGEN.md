@@ -20,7 +20,7 @@ Wie sie es macht, steht in `ARCHITEKTUR.md`.
 | Angabe      | Pflicht?                 | Voreinstellung                   | Hinweis |
 |-------------|--------------------------|----------------------------------|---------|
 | Tonart      | wichtig                  | C-Dur                            | Dur sehr wahrscheinlich, Moll möglich |
-| Anfangston  | wichtig, aber optional   | Grundton der Tonart (C-Dur → C)  | Meist Grundton, aber nicht immer. **Geplant (29.11.):** mit Oktave wählbar, alle Möglichkeiten eindeutig beschriftet (z. B. e'' = e² = E5), außerdem „nicht angegeben“ → App bestimmt selbst. |
+| Anfangston  | Pflicht                  | Grundton der Tonart (C-Dur → C)  | Meist Grundton, aber nicht immer. **Geplant (29.11.):** mit Oktave wählbar, alle Möglichkeiten eindeutig beschriftet (z. B. e'' = e² = E5). |
 | Taktart     | optional                 | 4/4                              | Fast immer 4/4; andere Taktarten müssen trotzdem eingebbar sein. |
 | Auftakt     | optional                 | kein Auftakt                     | Fast immer keiner; eingebbar als Länge (z. B. 1 Viertel). |
 

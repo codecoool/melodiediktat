@@ -78,6 +78,4 @@ Jeder Meilenstein endet mit grünen Tests, Push und aktualisiertem `ENTWICKLUNGS
       Oktaven. Jede Option eindeutig beschriften, also deutsch und wissenschaftlich, z. B.
       „e'' = e² (E5)“ und „E (E2)“, damit keine Verwechslung möglich ist.
       Die Oktave dann in der Analyse nutzen (Oktavprüfung, Warnung bei Abweichung).
-- [ ] **Anfangston „nicht angegeben“**: zusätzliche Option neben „Grundton der Tonart“. Dann
-      `startNote = null`, und die App bestimmt den Anfangston selbst, ohne Warnung. Der Kern
-      unterstützt `null` bereits, es fehlt nur die Auswahl in der Oberfläche.
+      Der Anfangston bleibt Pflicht (keine Option „nicht angegeben“, so von Marlo entschieden).
