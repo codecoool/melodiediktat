@@ -1,0 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { analyze } from '../../src/core/analyze';
+import { Frac } from '../../src/core/fraction';
+import { readWav } from './wav';
+const id = process.argv[2]!;
+const dir = `/home/claude/data/${id.replace(/-\d+$/, '')}/`;
+const truth = JSON.parse(readFileSync(dir + id + '.json', 'utf8'));
+const { sampleRate, samples } = readWav(dir + id + '.wav');
+const res = analyze(samples, sampleRate, { key: truth.settings.key, startNote: truth.settings.startNote, meter: { num: 4, den: 4 }, pickup: Frac.of(truth.settings.pickup) });
+const st = res.debug.structure as any;
+console.log('votes', st.boundaryVotes.join(','));
+for (const r of st.renditions) console.log(r.full ? 'FULL' : 'frag', r.rStart, r.rEnd, r.notes.map((n: any) => (n ? n.t.toFixed(2) : '  -  ')).join(' '));

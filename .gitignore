@@ -3,3 +3,7 @@ dist/
 dev-dist/
 *.log
 .DS_Store
+
+testdata/
+reports/
+__pycache__/
