@@ -1,0 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { analyze } from '../../src/core/analyze';
+import type { NoteCandidate } from '../../src/core/detect/notes';
+import { Frac } from '../../src/core/fraction';
+import { readWav } from './wav';
+const id = process.argv[2]!;
+const t0 = Number(process.argv[3]);
+const t1 = Number(process.argv[4]);
+const dir = `/home/claude/data/${id.replace(/-\d+$/, '')}/`;
+const truth = JSON.parse(readFileSync(dir + id + '.json', 'utf8'));
+const { sampleRate, samples } = readWav(dir + id + '.wav');
+const res = analyze(samples, sampleRate, { key: truth.settings.key, startNote: truth.settings.startNote, meter: { num: 4, den: 4 }, pickup: Frac.of(truth.settings.pickup) });
+const c = (res.debug.candidates as NoteCandidate[]).filter((x) => x.t >= t0 && x.t <= t1);
+const ev = (truth.info.pianoEvents as any[]).filter((e) => e[0] >= t0 - 0.1 && e[0] <= t1);
+console.log('Wahr:', ev.map((e) => `${e[0].toFixed(2)}:${e[2]}`).join(' '));
+for (const x of c) console.log(x.t.toFixed(2), x.midi, x.kind.padEnd(6), 'score', x.pianoScore.toFixed(2), 'rise', x.attackRise.toFixed(1), 'odf', x.odf.toFixed(2), 'peaky', x.peakiness.toFixed(1), 'harm', x.harmonicity.toFixed(2), 'res', x.residual.toFixed(2), 'end', x.soundEnd.toFixed(2), 'rel', x.released ? x.tEnd.toFixed(2) : '-');

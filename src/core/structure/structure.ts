@@ -112,13 +112,19 @@ export function inferStructure(passes: Pass[], prefer: PitchPreference = () => 0
     const cov = new Array<number>(N).fill(0);
     const ins: Array<Map<number, number>> = Array.from({ length: N + 1 }, () => new Map());
     const covOther = new Array<number>(N).fill(0);
+    const covFrag = new Array<number>(N).fill(0);
     let others = 0;
+    let frags = 0;
     seqs.forEach((q, k) => {
       const a = fitAlign(q, R);
       if (!accepted(a.matches, q.length)) return;
       if (k !== refK) {
         others++;
         for (let r = a.rStart; r < a.rEnd; r++) covOther[r]!++;
+      }
+      if (a.rEnd - a.rStart < 0.8 * N) {
+        frags++;
+        for (let r = a.rStart; r < a.rEnd; r++) covFrag[r]!++;
       }
       for (let r = a.rStart; r < a.rEnd; r++) cov[r]!++;
       let lastR = a.rStart - 1;
@@ -141,6 +147,12 @@ export function inferStructure(passes: Pass[], prefer: PitchPreference = () => 0
     if (others >= 2) {
       while (lo < N && covOther[lo] === 0) lo++;
       while (hi > lo && covOther[hi - 1] === 0) hi--;
+    }
+    // Ausschnitte decken jeden Takt ab: Ränder, die kein Ausschnitt enthält, gehören nicht zur
+    // Melodie (z. B. Anfangston oder Sprachsilbe direkt am kompletten Durchgang)
+    if (frags >= 3) {
+      while (lo < hi && covFrag[lo] === 0 && hi - lo > 2) lo++;
+      while (hi > lo && covFrag[hi - 1] === 0 && hi - lo > 2) hi--;
     }
     const next: number[] = [];
     const nextSupport: number[] = [];

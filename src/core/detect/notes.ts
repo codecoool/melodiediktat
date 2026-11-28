@@ -43,6 +43,8 @@ export interface NoteCandidate {
   odf: number;
   pianoScore: number;
   kind: 'melody' | 'chord' | 'voice' | 'noise';
+  /** als Oberton-Geist eines klingenden Tons erkannt */
+  ghost?: boolean;
 }
 
 const PITCH_FFT = 8192;
@@ -188,7 +190,7 @@ function estimatePitch(spos: Float32Array, df: number, fmax: number): PitchResul
 }
 
 /** Teiltonenergie (linear) eines Grundtons im Frame n des Kurzzeitspektrums. */
-function partialEnergy(spec: Spectrogram, n: number, f0: number): number {
+export function partialEnergy(spec: Spectrogram, n: number, f0: number): number {
   const df = spec.sr / spec.fftSize;
   const off = n * spec.bins;
   let e = 0;
@@ -271,7 +273,7 @@ function findRelease(envDb: number[], peakIdx: number, sr: number, hop: number):
   const w = 6;
   for (let k = peakIdx + 4 + w; k < envDb.length; k++) {
     const slope = (envDb[k]! - envDb[k - w]!) * (fps / w);
-    if (slope < thr && envDb[k]! < envDb[peakIdx]! - 8) {
+    if (slope < thr && envDb[k]! < envDb[peakIdx]! - 8 && envDb[k - w]! - envDb[k]! >= 6) {
       // Beginn des Abfalls: größter Einzelschritt im Fenster
       let best = k - w;
       let drop = 0;
@@ -311,7 +313,24 @@ export function analyzeOnsets(x: Float32Array, spec: Spectrogram, onsetFrames: n
     const pre = magnitudeSpectrum(x, s0 - Math.round(0.005 * sr) - preLen, preLen, PITCH_FFT);
     const spos = new Float32Array(post.length);
     for (let k = 0; k < post.length; k++) spos[k] = Math.max(0, post[k]! - pre[k]!);
-    const p = estimatePitch(spos, df, fmax);
+    let p = estimatePitch(spos, df, fmax);
+    // Tonwiederholung: Beim erneuten Anschlag desselben Tons wachsen vor allem die oberen
+    // Teiltöne. Die Tonhöhe auf dem Zuwachs landet dann auf einem Oberton (Oktave, Duodezime …).
+    // Liegt sie auf einem Oberton der Tonhöhe des Gesamtspektrums, gilt die Gesamttonhöhe.
+    const pPost = estimatePitch(post, df, fmax);
+    const ratio = p.f0 / pPost.f0;
+    const k = Math.round(ratio);
+    if (k >= 2 && k <= 6 && Math.abs(1200 * Math.log2(ratio / k)) < 35) {
+      // nur wenn auch Grundton und ungerade Teiltöne neu angeschlagen wurden (sonst echter Sprung
+      // um eine Oktave/Duodezime über einem weiterklingenden Ton)
+      let a = 0;
+      let b = 0;
+      for (const h of [1, 3, 5]) {
+        a += peakAt(post, h * pPost.f0, df, 1);
+        b += peakAt(pre, h * pPost.f0, df, 1);
+      }
+      if (20 * Math.log10((a + 1e-9) / (b + 1e-9)) >= 3) p = { ...p, f0: pPost.f0 };
+    }
     const midiFloat = 69 + 12 * Math.log2(p.f0 / 440);
 
     // Zeitverlauf der Teiltonenergie (bis zum nächsten deutlichen Onset, höchstens 2,5 s)

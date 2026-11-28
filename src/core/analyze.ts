@@ -8,7 +8,7 @@ import { analyzeOnsets, type NoteCandidate } from './detect/notes';
 import { normalizeOdf, pickPeaks, superflux } from './detect/onsets';
 import { computeSpectrogram } from './detect/spectrogram';
 import { segmentPasses } from './structure/passes';
-import { rescueMissed } from './structure/rescue';
+import { rescueMissed, rescueRepeats } from './structure/rescue';
 import { inferStructure, mergeAdjacent } from './structure/structure';
 import { Frac } from './fraction';
 import { toAbc } from './music/abc';
@@ -89,7 +89,7 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
     structure = st2;
   }
   // Systematisch verpasste Töne retten und Struktur neu bestimmen
-  if (structure && rescueMissed(cands, structure) > 0) {
+  if (structure && rescueMissed(cands, structure) + rescueRepeats(cands, structure, spec) > 0) {
     passes = segmentPasses(cands);
     structure = inferStructure(passes);
     const merged = structure ? mergeAdjacent(passes, structure) : null;

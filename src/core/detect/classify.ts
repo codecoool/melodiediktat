@@ -3,13 +3,13 @@
  *
  * Logistische Regression über Merkmale (Anschlag, Abklingen, Tonhöhenstabilität, Harmonik,
  * Rest-Energie nach Löschen der Teiltöne, Onset-Stärke). Gewichte am 28.11.2026 auf den
- * synthetischen Mengen leicht/mittel/schwer bestimmt (Melodietöne doppelt gewichtet),
+ * synthetischen Mengen leicht/mittel/schwer bestimmt (Melodietöne doppelt gewichtet, neu trainiert 29.11.),
  * geprüft auf der Holdout-Menge: Melodie-Recall 95 %, 16 % der Sprach-Onsets fälschlich
  * als Klavier (bei Schwelle 0,3). Sprach-Fehlalarme fängt die Strukturerkennung ab.
  */
 import type { NoteCandidate } from './notes';
 
-const W = [-3.339, 1.2385, 0.1871, -0.2992, 1.5918, -1.895, 0.3576, -0.0083, -0.3289, 0.925];
+const W = [-2.7876, 1.3255, 0.2161, -0.5208, 1.5808, -1.6974, 0.3811, -0.4616, -0.7325, 0.9242];
 export const PIANO_THRESHOLD = 0.3;
 
 function clip(v: number, lo: number, hi: number): number {
@@ -42,6 +42,18 @@ export function classify(cands: NoteCandidate[], minMidi = 40, maxMidi = 96): vo
     else if (c.midi < minMidi || c.midi > maxMidi) c.kind = 'noise';
     else c.kind = 'melody';
   }
+  // Tonwiederholung: erneuter Anschlag des gerade klingenden Tons. Die Merkmale sind dann
+  // schwächer (weniger Anstieg, mehr Rest-Energie), der Onset aber deutlich.
+  for (let i = 1; i < cands.length; i++) {
+    const c = cands[i]!;
+    if (c.kind === 'melody' || c.kind === 'chord') continue;
+    for (let j = i - 1; j >= 0 && cands[j]!.t > c.t - 2.5; j--) {
+      const p = cands[j]!;
+      if (p.kind !== 'melody') continue;
+      if (p.midi === c.midi && c.t < p.soundEnd + 0.05 && c.attackRise >= 8 && c.odf >= 0.8) c.kind = 'melody';
+      break;
+    }
+  }
   // Geistertöne: Onset während ein vorheriger Ton noch klingt, Tonhöhe = Oberton davon
   // (Oktave, Duodezime, Doppeloktave …), schwacher Anschlag
   const HARM = new Set([12, 19, 24, 28, 31, 36]);
@@ -53,6 +65,7 @@ export function classify(cands: NoteCandidate[], minMidi = 40, maxMidi = 96): vo
       if (p.kind !== 'melody' || c.t > p.soundEnd) continue;
       if (HARM.has(c.midi - p.midi) && c.attackRise < 18 && c.pianoScore < 0.9) {
         c.kind = 'noise';
+        c.ghost = true;
         break;
       }
     }

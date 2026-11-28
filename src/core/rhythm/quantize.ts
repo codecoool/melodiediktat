@@ -141,6 +141,8 @@ export function quantize(
     return [(k + 1) * BL, (k + 2) * BL];
   };
   const metric = (a: number) => a - BL; // Position relativ zur Eins von Takt 1
+  const barStart = new Array<boolean>(N).fill(false);
+  if (constrained) for (let k = 1; k < K; k++) barStart[st.boundaries[k]!] = true;
 
   // Tempo-Raster
   const tauBins: number[] = [];
@@ -199,6 +201,8 @@ export function quantize(
           statCache.set(key, stat);
         }
         if (stat >= 9) continue;
+        // Erster Ton eines Takts liegt fast immer auf der Eins (sonst Pause/Überbindung am Taktanfang)
+        if (barStart[i + 1] && (((metric(b) % BL) + BL) % BL) !== 0) stat += 2.5;
         const logD = Math.log(d / UNIT);
         const rowB = (b - lo) * T;
         for (let t = 0; t < T; t++) {
@@ -279,13 +283,14 @@ export function quantize(
     let dur = d;
     if (gaps.length && gaps.length >= 0.5 * present) {
       const g = median(gaps);
-      if (g >= 0.6 && d >= 6) {
+      const minGap = i === N - 1 ? 0.75 : 0.6;
+      if (g >= minGap && d >= 6) {
         let best = 0;
         let bc = Infinity;
         for (const rest of [3, 6, 9, 12, 18, 24, 36]) {
           const n = d - rest;
           if (n < 3 || durationCost(n) >= 3) continue;
-          const c = Math.abs(rest / UNIT - g) + 0.1 * durationCost(n) + 0.1 * durationCost(rest);
+          const c = Math.abs(rest / UNIT - g) + 0.4 * durationCost(n) + 0.4 * durationCost(rest);
           if (c < bc) {
             bc = c;
             best = rest;
