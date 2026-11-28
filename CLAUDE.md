@@ -28,7 +28,13 @@ Code-Bezeichner auf Englisch, Kommentare auf Deutsch.
 - Marlos Ordner (PC): `C:\Users\mthx2\OneDrive\Dokumente\Claude\Melodiediktat`
   - `device_bash` geht dort **nicht** (zu wenig Speicher). Nur `device_stage_files` /
     `device_commit_files` (Quelle: `/mnt/user-data/outputs/…`), danach mit `device_list_dir`
-    prüfen, ob die Dateigrößen stimmen.
+    prüfen, ob die Dateigrößen stimmen. Frisch kopierte Dateien sind erst nach einigen Sekunden
+    lesbar – sonst wird die alte Fassung übertragen (ist am 29.11. passiert).
+- Testdaten erzeugen: `cd tools/synth && python3 make_dataset.py <set> <anzahl> <seed> /home/claude/data/<set>`
+  (Sets und Seeds: synth-leicht 12 1, synth-mittel 16 2, synth-schwer 16 3, synth-holdout 16 99;
+  braucht fluidsynth, fluid-soundfont-gm, musescore-general-soundfont-small, espeak-ng, mbrola-de2/-de6).
+- Auswertung: `npm run eval` (leicht/mittel/schwer), `npm run eval -- --holdout`, `--verbose`, `--only <id>`.
+  Holdout nie zum Optimieren benutzen. Diagnose: `tools/eval/features.ts`, `dbg_cands.ts`, `dbg_bound.ts`, `dbg_env.ts`.
 - `*.github.io` ist aus der Shell nicht erreichbar → zum Prüfen der Live-Seite `WebFetch` nutzen.
 - `gh` kann Workflow-Läufe lesen und neu starten (`gh run list/view/rerun`), aber keine Pages-API.
 - Chrome ohne Bildschirm mit Fake-Mikrofon:
