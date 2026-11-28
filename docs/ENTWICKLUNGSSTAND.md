@@ -7,8 +7,10 @@
 ## Kurzfassung
 
 Version 1 läuft: Angaben eingeben → aufnehmen → auswerten → **Auflösen** (ABC, Notenbild, Abspielen).
-Auf synthetischen Diktaten stimmen die Tonhöhen zu 95–100 %. Komplett richtig sind 83 % der leichten,
-56 % der mittleren und 25 % der schweren Diktate; auf der Holdout-Menge 50 % (Takte: 65 %).
+Auf synthetischen Diktaten stimmen die Tonhöhen zu 93–100 %. Komplett richtig (jeder Ton, jede Dauer)
+sind 92 % der leichten, 63 % der mittleren und 25 % der schweren Diktate; einzelne Takte: 98 / 87 / 63 %.
+Holdout-Menge (nie zum Optimieren benutzt): 63 % komplett richtig, 78 % der Takte.
+Nur ein einziger Durchgang ohne Ausschnitte: 95 % der Takte richtig.
 Echte Aufnahmen fehlen noch. Wie gut es auf dem echten Klavier funktioniert, ist offen.
 
 ## Fertig
@@ -20,6 +22,8 @@ Echte Aufnahmen fehlen noch. Wie gut es auf dem echten Klavier funktioniert, ist
 - **Analysekern** (`src/core/`, plattformunabhängig, ca. 0,4–1 s pro Minute Audio in Node):
   - Onsets (SuperFlux), Tonhöhe per harmonischer Summe auf dem neu hinzugekommenen Spektrum
   - Klavier/Stimme/Rauschen: logistische Regression über 9 Merkmale + Tonlagen- und Geisterton-Filter
+  - Tonwiederholungen: Tonhöhe aus dem Gesamtspektrum bei erneutem Anschlag, Rettung über
+    Anstieg der Teiltöne
   - Loslass-Erkennung (steiler Energieabfall) für Pausen
   - Durchgänge, Referenzmelodie per Mehrheitsentscheid über alle Durchgänge, Verlängern der
     Referenz, Rettung systematisch verpasster Töne, Zuordnung kurzer Ausschnitte nach Spielreihenfolge
@@ -53,3 +57,4 @@ Echte Aufnahmen fehlen noch. Wie gut es auf dem echten Klavier funktioniert, ist
 | 28.11.2026 | Setup: Repo, Deployment, Mikrofon-Testseite, Projektdokumente |
 | 28.11.2026 | M0 Recherche (Basic Pitch gemessen, eigener Detektor), M1 Testdaten-Generator + Auswertung |
 | 28.11.2026 | M2–M6 Analysekern, M7 App-Oberfläche, Ende-zu-Ende-Test |
+| 29.11.2026 | Genauigkeit: Tonwiederholungen, Taktanfänge, Pausen, Tempo-Vorwissen, Klassifikator neu trainiert |

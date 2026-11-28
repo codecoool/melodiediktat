@@ -64,10 +64,11 @@ Jeder Meilenstein endet mit grünen Tests, Push und aktualisiertem `ENTWICKLUNGS
 - [ ] Taktanzahl optional als Hinweis eingeben
 
 ## Nächste Verbesserungen (Stand 29.11.)
-- [ ] Klassifikator mit den aktuellen Merkmalen neu trainieren (zuletzt vor der neuen Loslass-Erkennung trainiert)
-- [ ] Schwere Bedingungen: verpasste hohe Töne bei Hall, Geistertöne, Sprache mitten im Durchgang
+- [x] Klassifikator mit den aktuellen Merkmalen neu trainieren (29.11.)
+- [ ] Schwere Bedingungen: verpasste hohe Töne bei Hall, Sprache mitten im Durchgang (Tonwiederholungen/Geistertöne verbessert 29.11.)
+- [ ] Überbindung über den Taktstrich: Ausschnitte beginnen mit neu angeschlagenem Ton → Taktgrenze verrutscht
 - [ ] Stimmung des Klaviers (Cent-Abweichung) global schätzen und bei der Tonhöhe berücksichtigen
 - [ ] Anfangston aktiv nutzen: bei knapper Entscheidung zwischen zwei Tonhöhen
-- [ ] Nur ein Durchgang ohne Ausschnitte: Taktfindung über das Tempo verbessern
+- [x] Nur ein Durchgang ohne Ausschnitte: Tempo-Vorwissen gegen Verdopplung (29.11., 95 % der Takte)
 - [ ] Unsicherheiten genauer (Triole vs. Punktierung) und im Notenbild markieren
 - [ ] Echte Testdiktate auswerten (M8)

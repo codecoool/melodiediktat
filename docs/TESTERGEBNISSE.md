@@ -30,6 +30,11 @@ Frühere Zeilen sind mit älteren Daten entstanden und nur eingeschränkt vergle
 
 | Datum | Version | Testmenge | Tonhöhe | Rhythmus | Takte | Diktate | Tonfolge | Laufzeit/min | Bemerkung |
 |-------|---------|-----------|---------|----------|-------|---------|----------|--------------|-----------|
+| 29.11. | 0b5c5b2 | synth-leicht | 99,2 % | 99,2 % | 97,9 % | 91,7 % | 91,7 % | 0,49 s | Tonwiederholungen, Taktanfänge, Tempo-Vorwissen, kurze Takte zusammenführen |
+| 29.11. | 0b5c5b2 | synth-mittel | 100 % | 92,1 % | 86,8 % | 62,5 % | 81,3 % | 1,04 s | |
+| 29.11. | 0b5c5b2 | synth-schwer | 93,0 % | 70,2 % | 63,0 % | 25,0 % | 50,0 % | 1,57 s | |
+| 29.11. | 0b5c5b2 | **synth-holdout** | 96,0 % | 83,9 % | 77,9 % | 62,5 % | 75,0 % | 0,98 s | nicht zum Optimieren benutzt |
+| 29.11. | 0b5c5b2 | einzeln (5× nur 1 Durchgang) | 100 % | 98,4 % | 95,0 % | 80,0 % | 100 % | 1,17 s | ohne Ausschnitte, Takte nur über das Tempo |
 | 28.11. | bcbd3e7 | synth-leicht | 99,2 % | 93,1 % | 89,6 % | 83,3 % | 91,7 % | 0,41 s | erste vollständige Version (App + Kern) |
 | 28.11. | bcbd3e7 | synth-mittel | 99,6 % | 81,9 % | 75,0 % | 56,3 % | 87,5 % | 0,74 s | |
 | 28.11. | bcbd3e7 | synth-schwer | 94,9 % | 49,3 % | 39,7 % | 25,0 % | 37,5 % | 1,05 s | starker Hall/Rauschen, viele Störungen |
