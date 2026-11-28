@@ -1,0 +1,86 @@
+# Anforderungen – Melodiediktat-App
+
+Stand: 28.11.2026. Quelle: Absprachen mit Marlo im Chat. Hier steht, **was** die App können muss.
+Wie sie es macht, steht in `ARCHITEKTUR.md`.
+
+## 1. Zweck und Rahmen
+
+- Übungs-App für Melodiediktate: Ein Klavier im Raum spielt ein Diktat, das Handy nimmt auf,
+  wertet nach dem Stoppen aus und gibt die Melodie als **ABC-Notation** aus.
+- Man schreibt erst selbst auf Papier mit. Das Ergebnis der App erscheint erst nach
+  Tippen auf **„Auflösen“**, damit man vergleichen kann.
+- **Nur ein Handy** (Galaxy S21, Chrome). Keine Übertragung an andere Geräte, keine
+  Netzwerkfunktionen zum Verschicken von Ergebnissen. Diese Grenze ist mit Marlo vereinbart.
+- Web-App (PWA) auf GitHub Pages: https://codecoool.github.io/melodiediktat/
+- Ziel: so zuverlässig wie möglich. Tonhöhen sollen praktisch immer stimmen, der Rhythmus so gut,
+  wie es das Spiel hergibt. Unsicherheiten zeigt die App offen an.
+
+## 2. Angaben vor dem Diktat
+
+| Angabe      | Pflicht?                 | Voreinstellung                   | Hinweis |
+|-------------|--------------------------|----------------------------------|---------|
+| Tonart      | wichtig                  | C-Dur                            | Dur sehr wahrscheinlich, Moll möglich |
+| Anfangston  | wichtig                  | Grundton der Tonart (C-Dur → C)  | Nur Tonname, die Oktave ermittelt die App selbst. Meist Grundton, aber nicht immer. |
+| Taktart     | optional                 | 4/4                              | Fast immer 4/4; andere Taktarten müssen trotzdem eingebbar sein. |
+| Auftakt     | optional                 | kein Auftakt                     | Fast immer keiner; eingebbar als Länge (z. B. 1 Viertel). |
+
+- Die App ist auf **4/4 ohne Auftakt** optimiert.
+- Die Angaben sind **Hinweise, kein Zwang**: Widerspricht die Messung klar einer Angabe,
+  zeigt die App eine Warnung an (z. B. „Erster Ton klingt wie d', angegeben war c'“), statt
+  stillschweigend umzubiegen.
+
+## 3. Ablauf eines Diktats (das muss die App verstehen)
+
+Typische Reihenfolge, wobei `T1` bis `T4` die Takte sind:
+
+1. komplett (`T1–T4`)
+2. `T1`
+3. `T1–T2`
+4. `T2`
+5. `T2–T3`
+6. `T3`
+7. `T3–T4`
+8. `T4`
+9. eventuell noch einmal komplett
+
+Abweichungen, die vorkommen können und erkannt werden müssen:
+- Einzelne Takte werden **mehrfach** einzeln gespielt (z. B. `T1`, `T1`, dann `T1–T2`).
+- Meist **4 Takte**, es können aber auch mehr sein. Die Anzahl erkennt die App selbst, ohne
+  dass das Ergebnis schlechter wird.
+- **Vorher** können Akkorde oder eine Kadenz gespielt werden, oder auch nicht.
+- **Danach** kann die Kadenz bzw. der Akkord **gesummt** werden (Stimme, nicht Klavier).
+- **Reden** vor, nach, zwischen den Durchgängen und eventuell auch gleichzeitig.
+
+Nichts davon darf das Ergebnis verschlechtern. Die App muss die eigentliche Melodie
+herausfiltern.
+
+## 4. Was in der Melodie vorkommen kann
+
+- Notenwerte: Ganze, Halbe, Viertel, Achtel (eher selten), Sechzehntel (unwahrscheinlich, aber möglich)
+- Punktierungen, Triolen, Synkopen (auch über den Taktstrich, also Überbindungen), Pausen
+- Dur (sehr wahrscheinlich) und Moll
+- Vorzeichen, die nicht zur Tonart gehören
+- Einstimmig (die Melodie selbst ist immer einstimmig)
+
+## 5. Bedienung
+
+1. Angaben eingeben (Voreinstellungen wie oben)
+2. Aufnahme starten. Der Bildschirm bleibt an, Pegel und Zeit werden angezeigt.
+3. Aufnahme von Hand stoppen
+4. Auswertung mit Fortschrittsanzeige, danach nur „Fertig, schreib deine Lösung auf“
+5. **Auflösen** zeigt:
+   - ABC-Code (mit Kopieren-Knopf)
+   - Notenbild
+   - Abspielen der erkannten Melodie
+   - Hinweise auf Unsicherheiten, z. B. „Takt 3: Triole oder Punktierung?“
+   - Warnungen, wenn die Angaben nicht zur Messung passen
+6. **Aufnahme speichern** (Audiodatei herunterladen), z. B. für Testdaten
+7. **Audiodatei laden**, um eine vorhandene Aufnahme auszuwerten
+8. Neues Diktat
+
+## 6. Sonstiges
+
+- Aufnahmen bleiben auf dem Handy. Es wird nichts hochgeladen.
+- Ausgabe: gültiges ABC 2.1 mit Kopf (`X:`, `M:`, `L:`, `K:`), Taktstrichen und gegebenenfalls Auftakt.
+- Oberfläche auf Deutsch.
+- Muss auf dem S21 (aktueller Chrome) flüssig laufen. Das S8 spielt keine Rolle mehr.
