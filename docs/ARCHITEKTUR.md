@@ -35,12 +35,12 @@ Aufnahme (PCM, mono)
         + Unsicherheiten, Warnungen
 ```
 
-### 1. Vorverarbeitung [Plan]
+### 1. Vorverarbeitung [fertig]
 - Aufnahme direkt als PCM über einen `AudioWorklet` und laufend auf 22050 Hz heruntergerechnet,
   sodass auch 10 Minuten Aufnahme in den Speicher passen.
 - Beim Laden einer Datei wird mit `decodeAudioData` dekodiert und dann gleich verarbeitet.
 
-### 2. Notenereignisse [Plan, Kandidat: Basic Pitch]
+### 2. Notenereignisse [fertig: eigener DSP-Detektor]
 - Favorit: **Spotify Basic Pitch** (`@spotify/basic-pitch`, Apache-2.0, TF.js). Das Modell liefert
   Wahrscheinlichkeiten für Onset, Frame und Kontur, daraus werden Notenereignisse.
   Zu prüfen: Rechenzeit für mehrere Minuten Audio auf dem S21 und ob es in Node läuft (für die Auswertung).
@@ -49,7 +49,7 @@ Aufnahme (PCM, mono)
 - Schwierigster Fall: **Tonwiederholungen** (gleicher Ton mehrmals hintereinander), weil sie nur
   am Onset zu erkennen sind.
 
-### 3. Quellen-Filter [Plan]
+### 3. Quellen-Filter [fertig]
 - **Akkorde**: Mehrere gleichzeitige Töne gelten als Akkord oder Kadenz und gehören nicht zur
   Melodie. Sie dienen aber als Hinweis auf die Tonart.
 - **Stimme (Reden/Summen)** und Klavier unterscheiden sich durch:
@@ -60,16 +60,16 @@ Aufnahme (PCM, mono)
   - Sprache hat stimmlose Anteile (Rauschen)
 - Erst regelbasiert mit Merkmalen. Falls nötig später ein kleiner Klassifikator.
 
-### 4. Stimmung & Oktave [Plan]
+### 4. Stimmung & Oktave [teilweise: Anfangston-Warnung; Stimmung noch nicht]
 - Globale Stimmung = Median der Cent-Abweichungen aller Klaviertöne.
 - Der Anfangston legt die Oktave fest und prüft die Plausibilität. Passt die Angabe nicht zur
   Messung, gibt es eine Warnung.
 
-### 5. Durchgänge finden [Plan]
+### 5. Durchgänge finden [fertig]
 - Grenzen liegen an Stellen mit Stille oder Nicht-Klavier-Ereignissen, die länger dauern als ein
   typischer Notenabstand. Die Schwelle passt sich an das Tempo an.
 
-### 6. Struktur erkennen [Plan]
+### 6. Struktur erkennen [fertig]
 - Paarweiser Abgleich der Durchgänge (Sequenz-Alignment auf Intervallfolgen,
   z. B. Needleman-Wunsch bzw. Smith-Waterman).
 - Der längste Durchgang ist die komplette Melodie. Die kurzen Durchgänge werden als Ausschnitte
@@ -77,11 +77,11 @@ Aufnahme (PCM, mono)
 - Das erwartete Muster (komplett, Tk, Tk–Tk+1, …) dient als A-priori-Wissen. Abweichungen
   (Wiederholungen, zusätzlicher kompletter Durchgang) sind erlaubt.
 
-### 7. Konsens [Plan]
+### 7. Konsens [fertig]
 - Alle Vorkommen eines Takts werden aufeinander ausgerichtet, dann Mehrheitsentscheid pro Ton.
 - Notendauern werden je Durchgang auf das lokale Tempo normiert und gemittelt.
 
-### 8. Rhythmus [Plan]
+### 8. Rhythmus [fertig]
 - Tempo je Durchgang aus den Onset-Abständen. Taktlänge = 4 Schläge (bei 4/4).
 - Quantisierung per dynamischer Programmierung bzw. HMM über Raster-Kandidaten (binär und
   triolisch) mit A-priori-Kosten: einfache Werte sind wahrscheinlicher, Triolen nur als ganze Gruppe.
@@ -90,25 +90,25 @@ Aufnahme (PCM, mono)
   entsteht eine Pause.
 - Überbindungen über den Taktstrich ergeben sich aus der Quantisierung (Synkopen).
 
-### 9. Schreibweise [Plan]
+### 9. Schreibweise [fertig]
 - Tonart → Vorzeichen. Leitereigene Töne werden nach Tonart geschrieben. Fremde Töne: aufwärts
   eher Kreuz, abwärts eher B, nach der Quintenzirkel-Nähe zur Tonart.
 - Moll: erhöhte 6. und 7. Stufe als Auflösungszeichen bzw. Kreuz relativ zur Tonart.
 
-### 10. ABC-Ausgabe [Plan]
+### 10. ABC-Ausgabe [fertig]
 - `X:1`, `M:4/4`, `L:1/8` (oder 1/16, falls nötig), `K:<Tonart>`, Taktstriche, `|]` am Ende.
 - Vorzeichen gelten in ABC bis zum Taktende, also müssen Auflösungszeichen (`=`) korrekt
   gesetzt werden.
 - Triolen als `(3abc`, Punktierungen über Längen (`A3 B`), Pausen `z`, Überbindungen `-`.
 - Gegenprobe: Das erzeugte ABC wird mit abcjs geparst. Das muss fehlerfrei gelingen.
 
-## Oberfläche [Plan]
+## Oberfläche [fertig]
 
 Einstellungen → Aufnahme (Wake Lock, Pegel, Zeit) → Auswertung (Web Worker, Fortschritt) →
 „Fertig“ → **Auflösen** (ABC, Notenbild und Abspielen mit abcjs, Unsicherheiten) →
 Aufnahme speichern / Datei laden / Neu.
 
-## Test-Infrastruktur [Plan]
+## Test-Infrastruktur [fertig]
 
 - **Synthetische Diktate**: Zufallsmelodien nach den Regeln aus `ANFORDERUNGEN.md` →
   Abspielplan (komplett, T1, T1–T2 …, mit zufälligen Wiederholungen) → MIDI → Klavierklang
@@ -133,3 +133,12 @@ Aufnahme speichern / Datei laden / Neu.
 | 28.11.2026 | Ergebnis erst nach „Auflösen“ | Übungsmodus: erst selbst schreiben, dann vergleichen |
 | 28.11.2026 | Vorwissen als Hinweis statt Zwang | falsche Eingaben dürfen nicht unbemerkt zu falschen Ergebnissen führen |
 | 28.11.2026 | Mikrofon ohne Echo-/Rauschunterdrückung und automatische Verstärkung | diese Sprachfilter verfälschen Klaviertöne |
+| 28.11.2026 | Eigener DSP-Detektor statt Basic Pitch | Basic Pitch: 1,1 s Rechenzeit pro s Audio in Node, Geistertöne, TF.js 3.x; DSP: 0,4–1 s pro **Minute**, Merkmale direkt verfügbar |
+| 28.11.2026 | Klavier/Stimme per logistischer Regression (9 Merkmale) | Handregeln trennten Sprache schlecht; Gewichte auf synthetischen Daten, Holdout geprüft |
+| 28.11.2026 | Durchgänge erst grob trennen, dann über die Struktur zusammenfügen | lange Töne/Pausen und Sprache machen feste Schwellen unzuverlässig |
+| 28.11.2026 | Referenz = Durchgang, in den die anderen am besten passen; Konsens per Mehrheit | einzelne Erkennungsfehler werden durch 4–5 Wiederholungen je Takt ausgeglichen |
+| 28.11.2026 | Rettung schwacher Kandidaten nur bei Übereinstimmung über ≥ 2 Durchgänge | Sprache wiederholt sich nicht an derselben Stelle, verpasste Töne schon |
+| 28.11.2026 | Taktgrenzen aus Ausschnitt-Grenzen + Zeitabgleich (Taktdauer D, Vielfache) | einzelne verpasste Ausschnitte würden sonst Takte verschlucken |
+| 28.11.2026 | Rhythmus: Viterbi über absolute Position (Raster 1/12 Viertel) × Tempo, Taktgrenzen als harte Nebenbedingung | löst Verdopplungs-/Halbierungsfehler und Triolen/Punktierung gemeinsam |
+| 28.11.2026 | ABC: Vorzeichen auch bei Wiederholung im Takt setzen, Überbindungen über Taktstriche mit erneutem Vorzeichen | eindeutig für jeden ABC-Leser |
+| 28.11.2026 | Abspielen mit eigenem Klang statt abcjs-Synth | abcjs lädt Klänge aus dem Netz; eigener Klang funktioniert offline |
