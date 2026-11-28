@@ -368,6 +368,25 @@ function correctBoundaries(b: number[], votes: number[], renditions: Rendition[]
       }
     }
   }
+  // Zu kurze Takte (Grenze durch Ausschnitt mit verpasstem ersten Ton) mit dem Nachbarn verbinden
+  const bb = [...b];
+  for (let iter = 0; iter < 3; iter++) {
+    let merged = false;
+    for (let k = 0; k + 2 < bb.length; k++) {
+      const dur = prof[bb[k + 1]!]! - prof[bb[k]!]!;
+      if (dur >= 0.6 * bestD) continue;
+      // mit dem folgenden Takt verbinden, wenn die Summe ungefähr eine Taktdauer ergibt
+      const nextEnd = k + 2 < bb.length - 1 ? prof[bb[k + 2]!]! : NaN;
+      const sum = nextEnd - prof[bb[k]!]!;
+      if (k + 2 === bb.length - 1 || Math.abs(sum / bestD - Math.round(sum / bestD)) < 0.2) {
+        bb.splice(k + 1, 1);
+        merged = true;
+        break;
+      }
+    }
+    if (!merged) break;
+  }
+  b = bb;
   const out: number[] = [b[0]!];
   for (let k = 0; k + 1 < b.length; k++) {
     const lo = b[k]!;

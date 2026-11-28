@@ -149,6 +149,11 @@ export function quantize(
   for (let t = p.tauMin; t <= p.tauMax; t *= 1 + p.tauStep) tauBins.push(t);
   const T = tauBins.length;
   const logTau = tauBins.map(Math.log);
+  // Tempo-Vorwissen: Diktate werden meist mit 55–120 Schlägen pro Minute gespielt
+  const tempoPrior = tauBins.map((t) => {
+    const x = Math.max(0, Math.log(0.5 / t), Math.log(t / 1.1));
+    return 30 * x * x;
+  });
   const moves = 3;
   const maxD = constrained ? 2 * BL : BL;
   const moveCost: number[] = [];
@@ -213,7 +218,7 @@ export function quantize(
             const t2 = t + k - moves;
             if (t2 < 0 || t2 >= T) continue;
             const dev = logObs - logD - logTau[t2]!;
-            const c = bc + moveCost[k]! + (n > 0 ? w * dev * dev : 0);
+            const c = bc + moveCost[k]! + tempoPrior[t2]! + (n > 0 ? w * dev * dev : 0);
             const idx = rowB + t2;
             if (c < cost[idx]!) {
               cost[idx] = c;
