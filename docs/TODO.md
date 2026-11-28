@@ -72,3 +72,12 @@ Jeder Meilenstein endet mit grünen Tests, Push und aktualisiertem `ENTWICKLUNGS
 - [x] Nur ein Durchgang ohne Ausschnitte: Tempo-Vorwissen gegen Verdopplung (29.11., 95 % der Takte)
 - [ ] Unsicherheiten genauer (Triole vs. Punktierung) und im Notenbild markieren
 - [ ] Echte Testdiktate auswerten (M8)
+
+## Wünsche von Marlo (29.11., noch umzusetzen)
+- [ ] **Anfangston mit Oktave auswählbar**: alle Töne inkl. Vorzeichen (cis/des …) in allen sinnvollen
+      Oktaven. Jede Option eindeutig beschriften, also deutsch und wissenschaftlich, z. B.
+      „e'' = e² (E5)“ und „E (E2)“, damit keine Verwechslung möglich ist.
+      Die Oktave dann in der Analyse nutzen (Oktavprüfung, Warnung bei Abweichung).
+- [ ] **Anfangston „nicht angegeben“**: zusätzliche Option neben „Grundton der Tonart“. Dann
+      `startNote = null`, und die App bestimmt den Anfangston selbst, ohne Warnung. Der Kern
+      unterstützt `null` bereits, es fehlt nur die Auswahl in der Oberfläche.
