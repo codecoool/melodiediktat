@@ -99,6 +99,27 @@ describe('toAbc', () => {
     expect(parsesCleanly(abc)).toBe(true);
   });
 
+  it('Punktierung neben Triole im Nachbarschlag (Fehler vom 30.11.: „ungültiger Bruch 13.5/6“)', () => {
+    // Schlag 1: punktierte Achtel + Sechzehntel, Schlag 2: Triole (Achtel + Viertel), dann Halbe
+    const s = score(C, [[0, 2, 60], [2, 2, 62], [4, 2, 64], [6, 2, 65], [8, 4, 67], [12, 4, 65]]);
+    s.notes[0] = { ...s.notes[0]!, start: new Frac(0), dur: new Frac(3, 4) };
+    s.notes[1] = { ...s.notes[1]!, start: new Frac(3, 4), dur: new Frac(1, 4) };
+    s.notes[2] = { ...s.notes[2]!, start: new Frac(1), dur: new Frac(1, 3) };
+    s.notes[3] = { ...s.notes[3]!, start: new Frac(4, 3), dur: new Frac(2, 3) };
+    s.notes[4] = { ...s.notes[4]!, start: new Frac(2), dur: new Frac(2) };
+    s.notes[5] = { ...s.notes[5]!, start: new Frac(4), dur: new Frac(4) };
+    const abc = toAbc(s);
+    expect(body(abc)).toBe('C3/2 D/ (3:2:2EF2 G4 | F8 |]');
+    expect(parsesCleanly(abc)).toBe(true);
+  });
+
+  it('wirft nie, auch bei ungewöhnlichen Dauern', () => {
+    const s = score(C, [[0, 2, 60], [2, 14, 62]]);
+    s.notes[0] = { ...s.notes[0]!, start: new Frac(0), dur: new Frac(5, 12) };
+    s.notes[1] = { ...s.notes[1]!, start: new Frac(5, 12), dur: new Frac(43, 12) };
+    expect(() => toAbc(s)).not.toThrow();
+  });
+
   it('Moll-Tonart im Kopf', () => {
     const abc = toAbc(score({ tonic: 'F', alter: 1, mode: 'minor' }, [[0, 8, 66], [8, 8, 66]]));
     expect(abc).toContain('K:F#m');

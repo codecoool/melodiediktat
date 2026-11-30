@@ -129,7 +129,15 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
     score = { key: settings.key, meter: settings.meter, pickup: settings.pickup, bars: rh.bars, notes };
     const taus = [...rh.tau].sort((a, b) => a - b);
     bpm = Math.round(60 / taus[Math.floor(taus.length / 2)]!);
-    abc = toAbc(score);
+    try {
+      abc = toAbc(score);
+    } catch (err) {
+      // Sicherheitsnetz: Notation vereinfachen (Raster Sechzehntel) statt die Auswertung abzubrechen
+      const q = (f: Frac) => Frac.approx(Math.round(f.value * 4) / 4);
+      const simple: Score = { ...score, notes: score.notes.map((n) => ({ ...n, start: q(n.start), dur: q(n.dur), tuplet: undefined })).filter((n) => n.dur.gt(0)) };
+      abc = toAbc(simple);
+      warnings.push(`Der Rhythmus wurde für die Notation vereinfacht (interner Fehler: ${String(err)}).`);
+    }
     for (const b of rh.uncertainBars) uncertainties.push({ bar: b, message: `Takt ${b}: Rhythmus unsicher` });
     // Plausibilität der Angaben
     if (settings.startNote) {

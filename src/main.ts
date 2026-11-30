@@ -51,6 +51,7 @@ function setupError(msg: string | null): void {
   const el = $('setup-error');
   el.hidden = !msg;
   el.textContent = msg ?? '';
+  if (!msg) $('btn-save-error').hidden = true;
 }
 
 // ---------- Aufnahme ----------
@@ -131,6 +132,7 @@ function runAnalysis(rec: Recording): Promise<void> {
       if (m.type === 'error') {
         show('setup');
         setupError(`Fehler bei der Auswertung: ${m.message}`);
+        $('btn-save-error').hidden = false;
       } else {
         result = m;
         show('done');
@@ -200,6 +202,7 @@ function saveRecording(): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 $('btn-save-1').addEventListener('click', saveRecording);
+$('btn-save-error').addEventListener('click', saveRecording);
 $('btn-save-2').addEventListener('click', saveRecording);
 const reset = () => {
   stopPlayback();

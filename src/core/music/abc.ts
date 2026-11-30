@@ -27,7 +27,8 @@ function pitch(s: Spelling, showAcc: boolean): string {
 
 /** Länge in Achteln als ABC-Text (units = Raster-Einheiten der *geschriebenen* Dauer). */
 function len(units: number): string {
-  const f = new Frac(units, 6); // 6 Einheiten = 1 Achtel
+  // 6 Einheiten = 1 Achtel; Frac.approx statt new Frac, damit nie ein Fehler fliegt
+  const f = Number.isInteger(units) ? new Frac(units, 6) : Frac.approx(units / 6, 96);
   if (f.eq(1)) return '';
   if (f.d === 1) return String(f.n);
   if (f.n === 1 && f.d === 2) return '/';
@@ -109,6 +110,9 @@ export function toAbc(score: Score, title = ''): string {
           while (j < list.length && list[j]!.start - barStart < rel + L) {
             const g = list[j]!;
             if (g.start + g.dur > e.start + L) fits = false;
+            // in einer Triole liegen alle Töne auf dem Triolenraster (Vielfache von 1/3 Schlag);
+            // binäre Werte wie punktierte Achtel gehören nicht hinein
+            if ((g.start - e.start) % 4 !== 0 || g.dur % 4 !== 0) fits = false;
             if (ternary(g.start - barStart) || ternary(g.dur)) tern = true;
             j++;
           }
