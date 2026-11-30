@@ -58,3 +58,4 @@ Echte Aufnahmen fehlen noch. Wie gut es auf dem echten Klavier funktioniert, ist
 | 28.11.2026 | M0 Recherche (Basic Pitch gemessen, eigener Detektor), M1 Testdaten-Generator + Auswertung |
 | 28.11.2026 | M2–M6 Analysekern, M7 App-Oberfläche, Ende-zu-Ende-Test |
 | 29.11.2026 | Genauigkeit: Tonwiederholungen, Taktanfänge, Pausen, Tempo-Vorwissen, Klassifikator neu trainiert |
+| 30.11.2026 | Fix: Absturz „ungültiger Bruch 13.5/6“ (punktierte Achtel neben Triole im ABC-Schreiber), Sicherheitsnetz, Aufnahme bei Fehler speicherbar (Version ada842d) |
