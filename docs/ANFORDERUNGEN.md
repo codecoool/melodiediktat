@@ -25,9 +25,16 @@ Wie sie es macht, steht in `ARCHITEKTUR.md`.
 | Auftakt     | optional                 | kein Auftakt                     | Fast immer keiner; eingebbar als Länge (z. B. 1 Viertel). |
 
 - Die App ist auf **4/4 ohne Auftakt** optimiert.
-- Die Angaben sind **Hinweise, kein Zwang**: Widerspricht die Messung klar einer Angabe,
-  zeigt die App eine Warnung an (z. B. „Erster Ton klingt wie d', angegeben war c'“), statt
-  stillschweigend umzubiegen.
+- **Neu (Marlo, 1.12., nach 8 echten Probediktaten) – gilt vor allem anderen in diesem Dokument:**
+  - Immer **4/4** und immer **genau 4 Takte**. Jeder Takt ergibt genau 4 Viertel.
+  - **Keine Überbindungen.** Eine Überbindung in der Ausgabe zeigt einen Fehler an.
+  - **Pausen** sind sehr untypisch (kamen bisher nie vor).
+  - Der **eingegebene Anfangston ist immer korrekt.** Die App verlässt sich darauf und ersetzt
+    ihn nicht durch den gemessenen Ton. Weicht die Messung ab, ist die Messung falsch.
+  - Die früher geplante Warnung „Erster Ton klingt wie …“ entfällt damit. Tonart, Taktart und
+    Auftakt bleiben einstellbar.
+- Übrige Angaben (Tonart): Widerspricht die Messung klar, zeigt die App eine Warnung an,
+  statt stillschweigend umzubiegen.
 
 ## 3. Ablauf eines Diktats (das muss die App verstehen)
 
@@ -45,8 +52,8 @@ Typische Reihenfolge, wobei `T1` bis `T4` die Takte sind:
 
 Abweichungen, die vorkommen können und erkannt werden müssen:
 - Einzelne Takte werden **mehrfach** einzeln gespielt (z. B. `T1`, `T1`, dann `T1–T2`).
-- Meist **4 Takte**, es können aber auch mehr sein. Die Anzahl erkennt die App selbst, ohne
-  dass das Ergebnis schlechter wird.
+- ~~Meist 4 Takte, es können aber auch mehr sein.~~ **Immer genau 4 Takte** (Marlo, 1.12.).
+  Die Taktanzahl bleibt im Code ein Parameter (Vorgabe 4).
 - **Vorher** können Akkorde oder eine Kadenz gespielt werden, oder auch nicht.
 - **Danach** kann die Kadenz bzw. der Akkord **gesummt** werden (Stimme, nicht Klavier).
 - **Reden** vor, nach, zwischen den Durchgängen und eventuell auch gleichzeitig.
@@ -61,7 +68,8 @@ herausfiltern.
   zweigestrichene e (e² = e'' = E5) und nicht das tiefe E2 (82 Hz) der wissenschaftlichen
   Schreibweise.
 - Notenwerte: Ganze, Halbe, Viertel, Achtel (eher selten), Sechzehntel (unwahrscheinlich, aber möglich)
-- Punktierungen, Triolen, Synkopen (auch über den Taktstrich, also Überbindungen), Pausen
+- Punktierungen, Triolen, Synkopen **innerhalb** des Takts. Keine Überbindungen über den Taktstrich,
+  Pausen sehr selten (Marlo, 1.12.)
 - Dur (sehr wahrscheinlich) und Moll
 - Vorzeichen, die nicht zur Tonart gehören
 - Einstimmig (die Melodie selbst ist immer einstimmig)

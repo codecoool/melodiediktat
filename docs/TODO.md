@@ -55,7 +55,11 @@ Jeder Meilenstein endet mit grünen Tests, Push und aktualisiertem `ENTWICKLUNGS
 - [x] Prüfung in Chrome ohne Bildschirm mit Fake-Mikrofon (Ende-zu-Ende)
 
 ## M8 – Echte Daten
-- [ ] Marlos Testdiktate aus `Testdiktate/` auswerten
+- [ ] Marlos 8 Testdiktate aus `Testdiktate/` auswerten – **Auftrag: `docs/PROMPT-ECHTE-DIKTATE.md`**
+- [ ] Neues Vorwissen umsetzen (Marlo, 1.12.): genau 4 Takte, 4/4, keine Überbindungen,
+      Pausen sehr selten, Anfangston ist immer richtig (nicht durch die Messung ersetzen)
+- [ ] Rätsel „Töne um +11 Halbtöne nach oben versetzt“ klären (v. a. Anfang/Ende, Test 8 Takt 2)
+- [ ] Zusätzliche Töne durch Geräusche (Stiftklicken) über Wiederholungen + Taktsumme erkennen
 - [ ] Fehler analysieren, verbessern, erneut messen
 - [ ] Test auf dem S21 (Marlo)
 
