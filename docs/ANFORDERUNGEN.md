@@ -57,6 +57,9 @@ Abweichungen, die vorkommen können und erkannt werden müssen:
 - **Vorher** können Akkorde oder eine Kadenz gespielt werden, oder auch nicht.
 - **Danach** kann die Kadenz bzw. der Akkord **gesummt** werden (Stimme, nicht Klavier).
 - **Reden** vor, nach, zwischen den Durchgängen und eventuell auch gleichzeitig.
+- **Wechselnde Aufnahmebedingungen** (Marlo, 1.12.): Das Diktat kommt mal leiser, mal lauter
+  an. Das Handy ist mal zur Tonquelle gedreht, mal nicht. Dazu kommen Geräusche im Raum
+  (Stiftklacken, Aufstehen …), auch mitten in einem Durchgang.
 
 Nichts davon darf das Ergebnis verschlechtern. Die App muss die eigentliche Melodie
 herausfiltern.

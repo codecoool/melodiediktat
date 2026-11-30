@@ -16,6 +16,7 @@ Rückschritte. Arbeite gründlich und messend: erst verstehen, dann ändern, jed
   - `ABC-Test1.txt` … `ABC-Test8.txt`: was die App damals als Lösung ausgegeben hat
   - `LÖSUNGEN Melodiedikate.pdf`: Musterlösungen (Notenbild). Tonart, Anfangston und Zuordnung
     zu den Test-Nummern daraus entnehmen.
+  - `LIESMICH.md`: Marlos Notizen zu den Tests, zuerst lesen.
 - Die Aufnahmen und Lösungen sind privat: **nie ins Repo** (öffentlich). Arbeitskopien nach
   `/home/claude/data/echt/`. Ins Repo kommen nur Code, Kennzahlen und Beschreibungen.
 
@@ -34,6 +35,24 @@ Rückschritte. Arbeite gründlich und messend: erst verstehen, dann ändern, jed
 
 Taktart, Auftakt und Taktanzahl bleiben im Code als Parameter (Vorgabe 4/4, kein Auftakt,
 4 Takte). Optimiert wird aber konsequent auf Marlos Fall.
+
+## Aufnahmebedingungen (Marlo, 1.12.) – schwankten zwischen den Tests
+
+- **Lautstärke** des Diktats am Handy: mal leiser, mal lauter.
+- **Ausrichtung des Handys:** mal zur Tonquelle gedreht, mal nicht. Das kann Höhen dämpfen,
+  das Verhältnis der Teiltöne und das Verhältnis von Direktschall zu Hall verschieben.
+- **Geräusche im Raum:** mal Stiftklacken, Aufstehen o. Ä., mal nicht.
+
+Welches Diktat unter welchen Bedingungen aufgenommen wurde, ist (noch) nicht bekannt. Steht es
+nicht in `LIESMICH.md`, die Bedingungen aus den Aufnahmen schätzen: Pegel, Rauschboden,
+Höhenanteil bzw. spektraler Schwerpunkt der Klaviertöne, Nachhall, Anzahl der Geräusch-Ereignisse.
+Pro Diktat in einer Tabelle festhalten und prüfen, ob Fehlerarten damit zusammenhängen
+(z. B. leise/abgewandt → Oktav- bzw. „+11“-Fehler oder verpasste Töne; Geräusche → Zusatztöne).
+Daraus folgt: Die Erkennung muss **pegelunabhängig** sein (Schwellen relativ zum Signal, nicht
+absolut), darf sich nicht auf hohe Teiltöne verlassen, die bei abgewandtem Handy fehlen, und muss
+Geräusche zuverlässig verwerfen. Dieselben Schwankungen in den Generator für `synth-profil`
+einbauen (Pegel ±15 dB, Höhendämpfung bzw. Tiefpass für „abgewandt“, mehr Hall, Klicks und
+Poltern zu zufälligen Zeiten, auch mitten in einem Durchgang).
 
 ## Marlos Beobachtungen (als Hypothesen prüfen, nicht blind übernehmen)
 
@@ -99,8 +118,8 @@ Taktart, Auftakt und Taktanzahl bleiben im Code als Parameter (Vorgabe 4/4, kein
    Holdout nur am Ende. Alles in `docs/TESTERGEBNISSE.md`.
 6. **Ende-zu-Ende:** eine echte Aufnahme in Chrome ohne Bildschirm über das Fake-Mikrofon und
    über „Audiodatei laden“, Screenshot des Ergebnisses ansehen.
-7. **Dokumentieren und ausliefern:** `docs/ANALYSE-ECHT.md` (je Diktat: Fehler, Ursache, Stufe,
-   behoben ja/nein, ohne Audio). Dieselbe Analyse in Marlos Ordner als `Testdiktate/ANALYSE.md`.
+7. **Dokumentieren und ausliefern:** `docs/ANALYSE-ECHT.md` (je Diktat: geschätzte
+   Aufnahmebedingungen, Fehler, Ursache, Stufe, behoben ja/nein, ohne Audio). Dieselbe Analyse in Marlos Ordner als `Testdiktate/ANALYSE.md`.
    `ENTWICKLUNGSSTAND.md`, `TODO.md` und Entscheidungslog aktualisieren, spiegeln, Größen prüfen.
    Pushen und den Deploy prüfen.
 
@@ -123,5 +142,7 @@ Taktart, Auftakt und Taktanzahl bleiben im Code als Parameter (Vorgabe 4/4, kein
 - das Vorwissen (4 Takte, 4/4, keine Überbindungen, Anfangston fest, Pausen selten) umgesetzt ist,
 - die echten Diktate deutlich besser erkannt werden. Ziel (Vermutung): mindestens 6 von 8 komplett
   richtig. Ehrlich berichten, was nicht klappt und warum,
+- die Erkennung bei leiser/lauter Aufnahme, abgewandtem Handy und Geräuschen gleich gut
+  funktioniert (an den echten Diktaten und an `synth-profil` gezeigt),
 - die synthetischen Mengen nicht ohne Begründung schlechter geworden sind,
 - alles gepusht, veröffentlicht, dokumentiert und in Marlos Ordner gespiegelt ist.
