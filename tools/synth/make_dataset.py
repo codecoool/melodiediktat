@@ -32,6 +32,14 @@ PERF = {
                    art=(0.6, 1.03), repeat_p=0.35, speech_p=0.7, overlap_p=0.25, hum_p=0.4,
                    cadence_p=0.7, arpeggio_p=0.2, startnote_p=0.4, final_full_p=0.6,
                    noise_db=(-50, -38), rt60=(0.4, 1.1), drr=(2, 9), transient_p=0.4),
+    # Profil wie Marlos Probediktate (1.12.2026): Wiedergabe meist über einen Lautsprecher
+    # (starke Betonung um 1 kHz, kaum Tiefen), Ansage vor jedem Durchgang, leise Geräusche im Raum
+    # (Stift, Stuhl) auch während der Durchgänge, Pegel ±15 dB
+    'profil': dict(bpm=(52, 88), pass_sd=0.05, drift_sd=0.012, onset_sd=0.012, rit=(0, 0.1),
+                   art=(0.75, 0.98), repeat_p=0.0, speech_p=0.85, overlap_p=0.05, hum_p=0.0,
+                   cadence_p=0.4, arpeggio_p=0.0, startnote_p=0.2, final_full_p=1.0,
+                   noise_db=(-62, -46), rt60=(0.3, 0.8), drr=(4, 12), transient_p=0.6,
+                   speaker_p=0.75, click_in_pass=(0, 3)),
 }
 
 
@@ -202,11 +210,19 @@ def make_case(seed, set_name):
         pause(rng, tl, P, 1.0, 2.5)
 
     plan = [('komplett', 1, K)]
-    for k in range(1, K + 1):
-        reps = 1 + (1 if rng.random() < P['repeat_p'] else 0)
-        plan += [('takt', k, k)] * reps
-        if k < K:
-            plan.append(('takte', k, k + 1))
+    if level == 'profil':
+        # Reihenfolge wie bei Marlo: T1–4, 1, 1, 1–2, 2, 2–3, 3, 3–4, 4, 4, T1–4 (mit Varianten)
+        for k in range(1, K + 1):
+            if k > 1:
+                plan.append(('takte', k - 1, k))
+            reps = 2 if k in (1, K) else (2 if rng.random() < 0.15 else 1)
+            plan += [('takt', k, k)] * reps
+    else:
+        for k in range(1, K + 1):
+            reps = 1 + (1 if rng.random() < P['repeat_p'] else 0)
+            plan += [('takt', k, k)] * reps
+            if k < K:
+                plan.append(('takte', k, k + 1))
     if rng.random() < P['final_full_p']:
         plan.append(('komplett', 1, K))
 
@@ -215,6 +231,11 @@ def make_case(seed, set_name):
         pass_bpm = bpm * math.exp(rng.gauss(0, P['pass_sd'])) * (rng.uniform(0.9, 1.0) if kind != 'komplett' else 1)
         t_before = tl.t
         play_pass(rng, tl, mel, a, b, pass_bpm, P, kind, rit_on=(kind == 'komplett' or rng.random() < 0.3))
+        # Geräusche während des Durchgangs (Stift, Stuhl, Kleidung)
+        if 'click_in_pass' in P:
+            for _ in range(rng.randint(*P['click_in_pass'])):
+                tl.other.append((rng.uniform(t_before, tl.t), audio.transient(rng, quiet=True)))
+                tl.segments.append({'type': 'geraeusch', 't0': round(tl.other[-1][0], 3)})
         if rng.random() < P['overlap_p']:
             s = audio.speech(rng)
             overlaps.append((rng.uniform(t_before, tl.t), s))
@@ -255,6 +276,14 @@ def make_case(seed, set_name):
         g = piano_rms / (np.sqrt(np.mean(seg ** 2)) + 1e-9) * 10 ** (rng.uniform(-14, -6) / 20)
         voice[k:k + len(seg)] += seg * g
         tl.segments.append({'type': 'sprache-ueberlagert', 't0': round(start, 3)})
+    speaker = rng.random() < P.get('speaker_p', 0.0)
+    if speaker:
+        # Diktat kommt aus einer Aufnahme über einen kleinen Lautsprecher: Klavier und Ansagen
+        g = 1.0 / (np.max(np.abs(piano)) + 1e-9)
+        piano = audio.speaker(nrng, piano)
+        g = 1.0 / (np.max(np.abs(piano)) + 1e-9)
+        piano *= g
+        voice = audio.speaker(nrng, voice) * g
     rt60 = rng.uniform(*P['rt60'])
     ir_p = audio.room_ir(nrng, rt60, rng.uniform(*P['drr']))
     ir_v = audio.room_ir(nrng, rt60, rng.uniform(*P['drr']) - 2)
@@ -269,13 +298,16 @@ def make_case(seed, set_name):
         t = np.arange(len(mix)) / SR
         noise += np.sin(2 * np.pi * 50 * t) * 10 ** (rng.uniform(-60, -48) / 20)
     mix = audio.phone_mic(nrng, mix * 0.5 + noise)
-    mix *= 10 ** (rng.uniform(-9, -2) / 20) / (np.max(np.abs(mix)) + 1e-9)
+    peak_db = rng.uniform(-26, -4) if level == 'profil' else rng.uniform(-9, -2)
+    mix *= 10 ** (peak_db / 20) / (np.max(np.abs(mix)) + 1e-9)
+    if level == 'profil':
+        mix += nrng.normal(0, 10 ** (-80 / 20), len(mix))  # Grundrauschen des Handys (fester Pegel)
 
     settings = {'key': mel['key'].to_json(), 'startNote': mel_mod.to_json(mel)['startNote'],
                 'meter': list(mel['meter']), 'pickup': frac(mel['pickup'])}
     events = [[round(on, 4), round(off, 4), int(m), round(v), tag] for (on, off, m, v), tag in zip(tl.piano, tl.tags)]
     events.sort(key=lambda e: e[0])
-    info = {'soundfont': sf_name, 'rt60': round(rt60, 2), 'level': level, 'bpm': round(bpm, 1),
+    info = {'soundfont': sf_name, 'rt60': round(rt60, 2), 'level': level, 'bpm': round(bpm, 1), 'speaker': speaker,
             'duration': round(total, 1), 'segments': tl.segments, 'pianoEvents': events}
     return mix, mel, settings, info
 

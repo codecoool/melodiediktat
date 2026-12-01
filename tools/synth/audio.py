@@ -140,9 +140,37 @@ def pink_noise(rng, n):
     return p / (np.std(p) + 1e-12)
 
 
-def transient(py_rng):
+def speaker(rng, x):
+    """Kleiner Lautsprecher (Handy/Laptop): kaum Tiefen, starke Resonanz um 1 kHz, wenig Höhen.
+    Nachgebildet nach Marlos Aufnahmen (Langzeitspektrum: Maximum bei 0,8–1,2 kHz, 300–500 Hz
+    rund 20 dB leiser)."""
+    b, a = signal.butter(int(rng.integers(3, 6)), rng.uniform(350, 700), 'high', fs=SR)
+    y = signal.lfilter(b, a, x)
+    for _ in range(2):
+        f0 = rng.uniform(750, 1300)
+        b, a = signal.iirpeak(f0, rng.uniform(1.5, 3.0), SR)
+        y = y + signal.lfilter(b, a, y) * 10 ** (rng.uniform(12, 22) / 20)
+    b, a = signal.butter(2, rng.uniform(2500, 4500), 'low', fs=SR)
+    return signal.lfilter(b, a, y)
+
+
+def transient(py_rng, quiet=False):
     rng = np.random.default_rng(py_rng.randint(0, 2 ** 31))
-    kind = py_rng.choice(['papier', 'stuhl', 'husten'])
+    kinds = ['stift', 'stift', 'stuhl', 'papier', 'kleidung'] if quiet else ['papier', 'stuhl', 'husten']
+    kind = py_rng.choice(kinds)
+    if kind == 'stift':  # Kugelschreiber-Klicken: zwei sehr kurze, helle Klicks
+        n = int(0.06 * SR)
+        x = np.zeros(n)
+        for k in (0, int(rng.uniform(0.015, 0.04) * SR)):
+            m = int(0.003 * SR)
+            x[k:k + m] += rng.normal(0, 1, m) * np.exp(-np.arange(m) / (0.0007 * SR))
+        b, a = signal.butter(2, [1500, 7000], 'band', fs=SR)
+        return signal.lfilter(b, a, x) * rng.uniform(0.3, 1.0)
+    if kind == 'kleidung':
+        n = int(rng.uniform(0.3, 0.8) * SR)
+        x = rng.normal(0, 1, n) * np.hanning(n)
+        b, a = signal.butter(2, [400, 4000], 'band', fs=SR)
+        return signal.lfilter(b, a, x) * 0.15
     if kind == 'papier':
         n = int(rng.uniform(0.2, 0.6) * SR)
         x = rng.normal(0, 1, n) * np.hanning(n)

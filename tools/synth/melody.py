@@ -34,6 +34,18 @@ FINAL_44 = {
     'mittel': [([E, E, Q, H], 2), ([DQ, E, H], 2)],
     'schwer': [([T8, Q, H], 1), ([DE, S, Q, H], 1), ([E, Q, E, H], 1)],
 }
+# Profil „Marlo“ (echte Probediktate, 1.12.2026): 4/4, 4 Takte, keine Pausen, keine
+# Überbindungen; Achtel, Sechzehntel, Punktierungen und Triolen innerhalb des Takts
+ES, SE, SS = 'es', 'se', 'ss'  # Achtel+2 Sechzehntel, 2 Sechzehntel+Achtel, 4 Sechzehntel (je 1 Viertel)
+DES = 'des'  # punktierte Achtel + Sechzehntel
+PATTERNS_PROFIL = [([Q, Q, Q, Q], 3), ([Q, E, E, Q, Q], 3), ([E, E, E, E, Q, Q], 2), ([Q, Q, DES, Q], 3),
+                   ([Q, ES, E, E, Q], 2), ([E, E, SS, Q, Q], 2), ([DQ, E, Q, Q], 3), ([Q, T8, T8, Q], 2),
+                   ([E, E, SE, E, E, Q], 2), ([SS, E, E, Q, Q], 2), ([E, DES, E, E, E, Q], 1),
+                   ([DES, E, E, Q, Q], 2), ([Q, Q, E, E, E, E], 2), ([DQ, E, E, E, Q], 2),
+                   ([Q, T8, E, E, Q], 1), ([E, E, Q, DES, Q], 1)]
+FINAL_PROFIL = [([Q, Q, H], 3), ([E, E, Q, H], 3), ([SS, E, E, H], 2), ([E, Q, E, H], 2),
+                ([E, E, E, E, Q, Q], 2), ([E, E, E, E, H], 2), ([DES, Q, H], 1), ([W], 1)]
+
 PATTERNS_34 = [([Q, Q, Q], 4), ([H, Q], 3), ([Q, H], 2), ([E, E, Q, Q], 2), ([DQ, E, Q], 2),
                ([Q, E, E, Q], 2), ([T8, Q, Q], 1)]
 FINAL_34 = [([DH], 2), ([Q, H], 2)]
@@ -63,7 +75,15 @@ def expand(pattern):
     """Pattern -> Liste von (dauer, ist_pause, triole) mit triole = None | 'start' | 'mid'."""
     out = []
     for tok in pattern:
-        if tok == T8 or tok == T4:
+        if tok == ES:
+            out += [(E, False, None), (S, False, None), (S, False, None)]
+        elif tok == SE:
+            out += [(S, False, None), (S, False, None), (E, False, None)]
+        elif tok == SS:
+            out += [(S, False, None)] * 4
+        elif tok == DES:
+            out += [(DE, False, None), (S, False, None)]
+        elif tok == T8 or tok == T4:
             d = F(1, 3) if tok == T8 else F(2, 3)
             out += [(d, False, 3), (d, False, 3), (d, False, 3)]
         elif isinstance(tok, tuple):
@@ -87,7 +107,7 @@ def spell(key: Key, step: int, midi: int, chroma: int = 0):
 
 
 def choose_key(rng, level):
-    minor_p = {'leicht': 0.0, 'mittel': 0.12, 'schwer': 0.25}[level]
+    minor_p = {'leicht': 0.0, 'mittel': 0.12, 'schwer': 0.25, 'profil': 0.5}[level]
     if rng.random() < minor_p:
         (l, a) = weighted(rng, MINOR_KEYS)
         return Key(l, a, 'minor')
@@ -96,6 +116,8 @@ def choose_key(rng, level):
 
 
 def generate(rng: random.Random, level: str) -> dict:
+    if level == 'profil':
+        return generate_profil(rng)
     key = choose_key(rng, level)
     meter = (4, 4)
     if level == 'schwer' and rng.random() < 0.1:
@@ -209,6 +231,73 @@ def generate(rng: random.Random, level: str) -> dict:
 
     return {'key': key, 'meter': meter, 'pickup': pickup, 'bars': n_bars, 'notes': notes,
             'start_note': notes[0]['spelling'] if not notes[0]['rest'] else notes[1]['spelling']}
+
+
+PROFIL_MAJOR = [(('C', 0), 10), (('G', 0), 12), (('D', 0), 14), (('F', 0), 10), (('B', -1), 8),
+                (('E', -1), 8), (('A', 0), 8), (('E', 0), 3)]
+PROFIL_MINOR = [(('A', 0), 10), (('E', 0), 14), (('D', 0), 10), (('G', 0), 10), (('B', 0), 10),
+                (('C', 0), 6), (('F', 1), 4)]
+
+
+def generate_profil(rng: random.Random) -> dict:
+    """Melodie wie in Marlos Probediktaten: 4/4, 4 Takte, Violinschlüssel (c' bis a''),
+    Dur oder harmonisch Moll, Anfang meist auf Grundton (sonst Terz/Quinte), keine Pausen und
+    keine Überbindungen."""
+    if rng.random() < 0.5:
+        (l, a) = weighted(rng, PROFIL_MINOR)
+        key = Key(l, a, 'minor')
+    else:
+        (l, a) = weighted(rng, PROFIL_MAJOR)
+        key = Key(l, a, 'major')
+    slots = []
+    t = F(0)
+    for b in range(4):
+        pat = weighted(rng, FINAL_PROFIL if b == 3 else PATTERNS_PROFIL)
+        for d, is_rest, tup in expand(pat):
+            slots.append((t, d, False, tup))
+            t += d
+    # Grundton zwischen d' und d'' (wie bei Marlo: e', es', g', h', d')
+    tonic_midi = 60 + key.tonic_pc
+    if tonic_midi < 62:
+        tonic_midi += 12 if rng.random() < 0.3 else 0
+    while tonic_midi > 74:
+        tonic_midi -= 12
+    r = rng.random()
+    step = 0 if r < 0.7 else (4 if r < 0.85 else 2)
+    if step == 4 and rng.random() < 0.5:
+        step = -3  # Quinte unter dem Grundton
+    steps = [step]
+    n = len(slots)
+    for k in range(1, n):
+        if k == n - 1:
+            prev = steps[-1]
+            steps.append(0 if abs(prev) <= abs(prev - 7) else 7)
+            continue
+        if k == n - 2 and rng.random() < 0.6:
+            target = 0 if abs(steps[-1]) <= abs(steps[-1] - 7) else 7
+            steps.append(target + rng.choice([1, -1]))
+            continue
+        iv = weighted(rng, [(0, 8), (1, 28), (-1, 28), (2, 12), (-2, 12), (3, 5), (-3, 5),
+                            (4, 2), (-4, 2), (5, 0.5), (-5, 0.5)])
+        nxt = steps[-1] + iv
+        lo = -3 if tonic_midi >= 65 else -1
+        hi = 8 if tonic_midi <= 67 else 5
+        if nxt > hi or nxt < lo:
+            nxt = steps[-1] - iv
+        steps.append(max(lo, min(hi, nxt)))
+    notes = []
+    for k, (start, d, _, tup) in enumerate(slots):
+        st = steps[k]
+        midi = scale_midi(key, st, tonic_midi)
+        chroma = 0
+        if key.mode == 'minor' and st % 7 == 6:
+            chroma = 1  # harmonisch Moll: Leitton immer erhöht
+        midi += chroma
+        letter, alter, octave = spell(key, st, midi, chroma)
+        notes.append({'start': start, 'dur': d, 'rest': False, 'tuplet': tup, 'midi': midi,
+                      'spelling': (letter, alter, octave)})
+    return {'key': key, 'meter': (4, 4), 'pickup': F(0), 'bars': 4, 'notes': notes,
+            'start_note': notes[0]['spelling']}
 
 
 # ------------------------------------------------------------------------------------------
