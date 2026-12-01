@@ -28,6 +28,8 @@ const keySel = $<HTMLSelectElement>('set-key');
 const startSel = $<HTMLSelectElement>('set-start');
 const meterSel = $<HTMLSelectElement>('set-meter');
 const pickupSel = $<HTMLSelectElement>('set-pickup');
+const barsSel = $<HTMLSelectElement>('set-bars');
+const tiesBox = $<HTMLInputElement>('set-ties');
 fillSettings(keySel, startSel);
 const stored = loadStored();
 if (stored) {
@@ -35,14 +37,29 @@ if (stored) {
   startSel.value = stored.start;
   meterSel.value = stored.meter;
   pickupSel.value = stored.pickup;
+  barsSel.value = stored.bars;
+  tiesBox.checked = stored.ties;
 }
-const currentStored = (): StoredSettings => ({ key: keySel.value, start: startSel.value, meter: meterSel.value, pickup: pickupSel.value });
-for (const el of [keySel, startSel, meterSel, pickupSel]) el.addEventListener('change', () => store(currentStored()));
-// Tonartwechsel: Anfangston wieder auf „Grundton“ setzen
-keySel.addEventListener('change', () => {
-  startSel.value = 'auto';
-  store(currentStored());
+const currentStored = (): StoredSettings => ({
+  key: keySel.value,
+  start: startSel.value,
+  meter: meterSel.value,
+  pickup: pickupSel.value,
+  bars: barsSel.value,
+  ties: tiesBox.checked,
 });
+for (const el of [keySel, startSel, meterSel, pickupSel, barsSel, tiesBox]) el.addEventListener('change', () => store(currentStored()));
+// Neues Diktat oder andere Tonart: Anfangston neu wählen lassen (er gilt als sicher, ein
+// vergessener alter Wert würde das Ergebnis verfälschen)
+function resetStart(): void {
+  startSel.value = '';
+  store(currentStored());
+}
+keySel.addEventListener('change', resetStart);
+/** Prüft die Pflichtangaben; gibt eine Meldung zurück oder null. */
+function missingSettings(): string | null {
+  return startSel.value === '' ? 'Bitte zuerst den Anfangston mit Oktave wählen (z. B. e\' = e¹ (E4)).' : null;
+}
 
 mountMicTest($('mic-test-body'));
 $('build-id').textContent = `Version ${__BUILD_ID__}`;
@@ -60,7 +77,11 @@ let recording: Recording | null = null;
 let timer = 0;
 
 $('btn-record').addEventListener('click', async () => {
-  setupError(null);
+  setupError(missingSettings());
+  if (missingSettings()) {
+    startSel.focus();
+    return;
+  }
   recorder = new Recorder();
   try {
     await recorder.start();
@@ -95,7 +116,11 @@ $<HTMLInputElement>('file-input').addEventListener('change', async (e) => {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
-  setupError(null);
+  setupError(missingSettings());
+  if (missingSettings()) {
+    startSel.focus();
+    return;
+  }
   try {
     recording = await decodeFile(file);
   } catch {
@@ -207,6 +232,7 @@ $('btn-save-2').addEventListener('click', saveRecording);
 const reset = () => {
   stopPlayback();
   result = null;
+  resetStart();
   show('setup');
 };
 $('btn-new-1').addEventListener('click', reset);

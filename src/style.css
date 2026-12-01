@@ -99,6 +99,20 @@ select {
   gap: 12px;
 }
 
+label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+label.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: #6aa8ff;
+}
+
 .row > * {
   flex: 1;
 }

@@ -16,13 +16,13 @@
 
       <!-- 1. Angaben -->
       <section id="screen-setup" class="screen">
-        <p class="hint">Angaben zum Diktat, dann Aufnahme starten und das Handy nahe ans Klavier legen.</p>
+        <p class="hint">Angaben zum Diktat, dann Aufnahme starten und das Handy nahe ans Klavier legen. Der Anfangston gilt als sicher.</p>
         <div class="form">
           <label>Tonart
             <select id="set-key"></select>
           </label>
-          <label>Anfangston
-            <select id="set-start"></select>
+          <label>Anfangston (mit Oktave, Pflicht)
+            <select id="set-start" required></select>
           </label>
           <div class="row">
             <label>Taktart
@@ -45,6 +45,23 @@
               </select>
             </label>
           </div>
+          <div class="row">
+            <label>Takte
+              <select id="set-bars">
+                <option value="4">4 Takte</option>
+                <option value="2">2 Takte</option>
+                <option value="3">3 Takte</option>
+                <option value="5">5 Takte</option>
+                <option value="6">6 Takte</option>
+                <option value="8">8 Takte</option>
+                <option value="auto">automatisch</option>
+              </select>
+            </label>
+          </div>
+          <label class="check">
+            <input id="set-ties" type="checkbox" />
+            <span>Überbindungen und Pausen kommen vor</span>
+          </label>
         </div>
         <button id="btn-record" class="primary big" type="button">● Aufnahme starten</button>
         <label class="file-btn">
