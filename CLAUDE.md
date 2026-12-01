@@ -34,9 +34,10 @@ Code-Bezeichner auf Englisch, Kommentare auf Deutsch.
   (Sets und Seeds: synth-leicht 12 1, synth-mittel 16 2, synth-schwer 16 3, synth-holdout 16 99,
   synth-profil 16 7 = wie Marlos Diktate mit Lautsprecher-Färbung;
   braucht fluidsynth, fluid-soundfont-gm, musescore-general-soundfont-small, espeak-ng, mbrola-de2/-de6).
-- Echte Diktate: `/home/claude/data/echt/echt-1..8` (WAV + JSON mit abgeschriebener Lösung), erzeugt mit
-  `/home/claude/work/make_truth.py` aus `Testdiktate/` (Lösungen = PDF Nr. 24, 18, 47, 45, 50, 36, 20, 16).
-  Nach einem Neustart neu stagen. Nie ins Repo.
+- Echte Diktate: `Testdiktate/` stagen (WAVs + `loesungen.json` = aus dem PDF abgeschriebene Lösungen,
+  Nr. 24, 18, 47, 45, 50, 36, 20, 16), dann
+  `python3 tools/eval/make_echt.py <…/loesungen.json> <…/Testdiktate> /home/claude/data/echt`.
+  Aufnahmen und Lösungen nie ins Repo.
 - Auswertung: `npm run eval` (leicht/mittel/schwer), `npm run eval -- echt synth-profil`, `--holdout`,
   `--verbose`, `--only <id>`, `--auto-bars` (Taktanzahl nicht vorgeben).
   Holdout nie zum Optimieren benutzen. Diagnose: `tools/eval/features.ts`, `dbg_cands.ts`, `dbg_bound.ts`, `dbg_env.ts`,
