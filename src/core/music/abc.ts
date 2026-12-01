@@ -104,6 +104,9 @@ export function toAbc(score: Score, title = ''): string {
       if (rel % U === 0) {
         let done = false;
         for (const L of [U, 2 * U]) {
+          // Zwei-Schläge-Gruppe nicht mit einem ganzen (binären) Schlag beginnen: „E2 (3FGF“
+          // statt „(3:2:4E3FGF“
+          if (L === 2 * U && e.dur % U === 0) continue;
           let j = i;
           let fits = true;
           let tern = false;
@@ -119,7 +122,9 @@ export function toAbc(score: Score, title = ''): string {
           const last = list[j - 1]!;
           if (fits && tern && last.start + last.dur === e.start + L) {
             const group = list.slice(i, j);
-            parts.push(`(3:2:${group.length}` + group.map((g) => noteText(g, (g.dur * 3) / 2, g.tieNext)).join(''));
+            // drei gleich lange Töne: einfache Triole „(3ABC“, sonst ausführlich „(3:2:n“
+            const simple = group.length === 3 && group.every((g) => g.dur === group[0]!.dur);
+            parts.push((simple ? '(3' : `(3:2:${group.length}`) + group.map((g) => noteText(g, (g.dur * 3) / 2, g.tieNext)).join(''));
             i = j;
             done = true;
             break;

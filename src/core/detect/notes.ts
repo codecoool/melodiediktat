@@ -100,50 +100,60 @@ function cancelPartials(y: Float32Array, f0: number, df: number, fmax: number): 
 /**
  * Untertonprüfung (Oktave, Duodezime, Doppeloktave). Ein Lautsprecher, das Handymikrofon oder der
  * Raum können einzelne Frequenzbereiche stark betonen (bei Marlos Aufnahmen um 1 kHz, +15 bis
- * +25 dB). Dann ist bei e' der 3. Teilton (h'') viel stärker als Grundton und 2. Teilton, und die
- * harmonische Summe wählt h''. Klingen unterhalb der gefundenen Tonhöhe f die Teiltöne
- * 1·f/k … (k−1)·f/k als deutliche Spitzen mit, ist f selbst nur ein Oberton von f/k.
- * Gearbeitet wird auf dem Zuwachs-Spektrum (nach minus vor dem Anschlag): Ein noch klingender
- * tieferer Ton erscheint dort nicht.
+ * +25 dB) und tiefe Frequenzen fast auslöschen. Dann ist bei e' der 3. Teilton (h'') viel stärker
+ * als Grundton und 2. Teilton, und die harmonische Summe wählt h''.
+ * Prüfung: Hat der Zuwachs (nach minus vor dem Anschlag; ein noch klingender tieferer Ton
+ * erscheint dort nicht) deutliche Spitzen bei Vielfachen von f/k, die keine Vielfachen von f
+ * sind, ist f nur ein Oberton von f/k. Spitzen zählen nur, wenn sie über dem Rauschen und über
+ * ihrer Umgebung liegen; ihre Stärke relativ zum Teilton bei f geht als Gewicht ein.
  */
-const SUB_REL = 0.15; // Teiltöne unterhalb: im Mittel mind. 15 % (Wurzel-Betrag, ≈ −33 dB Betrag) des Teiltons bei f
-const SUB_REL_OCT = 0.2; // bei der Oktave mind. 20 % (≈ −28 dB)
-const SUB_FLOOR = 3; // jeder mind. 3× über dem Grundrauschen (Wurzel-Betrag, ≈ +19 dB Betrag)
-const SUB_PROM = 2; // … und eine echte Spitze: 2× über dem Median der Umgebung (≈ +12 dB)
+const SUB_FLOOR = 3; // Spitze mind. 3× über dem Grundrauschen (Wurzel-Betrag, ≈ +19 dB Betrag)
+const SUB_PROM = 2; // … und 2× über dem Median der Umgebung (≈ +12 dB)
+const SUB_FULL = 0.3; // ab 30 % des Teiltons bei f (Wurzel-Betrag, ≈ −21 dB) zählt eine Spitze voll
 const SUB_MIN_MIDI = 48; // Unterton nicht tiefer als c (C3): Melodie im Violinschlüssel
+const SUB_NEW = 1.6; // nach dem Anschlag mind. 1,6× (Wurzel-Betrag, ≈ +8 dB) stärker als davor
+/** Teiltöne von f/k, die keine Teiltöne von f sind (Belege für f/k). */
+const SUB_EVIDENCE: Record<number, number[]> = { 4: [1, 3, 5, 7], 3: [1, 2, 4, 5], 2: [1, 3, 5] };
+/** nötige Summe der Belege je k */
+const SUB_NEED: Record<number, number> = { 4: 1.5, 3: 1.0, 2: 1.2 };
 function median(arr: Float32Array, a: number, b: number): number {
   const v = Array.from(arr.subarray(Math.max(1, a), Math.min(arr.length, b))).sort((p, q) => p - q);
   return v.length ? v[Math.floor(v.length / 2)]! : 0;
 }
-function subharmonicCheck(y: Float32Array, yPost: Float32Array, f0: number, df: number, floor: number): { f0: number; k: number } {
+function subharmonicCheck(
+  y: Float32Array,
+  yPost: Float32Array,
+  yPre: Float32Array | null,
+  f0: number,
+  df: number,
+  floor: number,
+): { f0: number; k: number } {
   const ref = peakAt(y, f0, df, 2);
   if (ref <= 0) return { f0, k: 1 };
+  const fLimit = Math.min(4500, (y.length - 3) * df);
   for (const k of [4, 3, 2]) {
     const g = f0 / k;
     if (g < midiToHz(SUB_MIN_MIDI)) continue;
-    let ok = 0;
-    let rel = 0;
-    for (let j = 1; j < k; j++) {
-      const v = peakAt(y, j * g, df, 2);
+    let score = 0;
+    let present = 0;
+    for (const j of SUB_EVIDENCE[k]!) {
+      const f = j * g;
+      if (f > fLimit) break;
+      const v = peakAt(y, f, df, 2);
       const w = Math.max(3, Math.round((0.3 * g) / df));
-      const c = Math.round((j * g) / df);
+      const c = Math.round(f / df);
       // Umgebung im Spektrum nach dem Anschlag (nicht im Zuwachs, der ist im Rauschen halb null)
-      const around = median(yPost, c - w, c + w + 1);
-      if (v >= SUB_FLOOR * floor && v >= SUB_PROM * around) ok++;
-      rel += v / ref;
+      if (v < SUB_FLOOR * floor || v < SUB_PROM * median(yPost, c - w, c + w + 1)) continue;
+      // wirklich neu angeschlagen: deutlich stärker als vor dem Onset (ein weiterklingender
+      // voriger Ton mit Schwebung hinterlässt sonst Reste im Zuwachs)
+      if (yPre && peakAt(yPost, f, df, 2) < SUB_NEW * peakAt(yPre, f, df, 2)) continue;
+      present++;
+      score += Math.min(1, v / ref / SUB_FULL);
     }
-    const need = k === 4 ? 2 : k - 1;
-    if (ok < need || rel / (k - 1) < (k === 2 ? SUB_REL_OCT : SUB_REL)) continue;
-    // Oktave (k = 2): nur ein Teilton unterhalb als Beleg. Klangfarben mit schwacher
-    // Unteroktave kommen vor (−35 dB bei Klavier-Samples, Sprache im Hintergrund), daher muss
-    // auch der 3. Teilton von f/2 (= 1,5·f, kein Teilton von f) als Spitze da sein.
-    if (k === 2) {
-      const v3 = peakAt(y, 3 * g, df, 2);
-      const c3 = Math.round((3 * g) / df);
-      const w3 = Math.max(3, Math.round((0.3 * g) / df));
-      if (!(v3 >= SUB_FLOOR * floor && v3 >= SUB_PROM * median(yPost, c3 - w3, c3 + w3 + 1))) continue;
-    }
-    return { f0: g, k };
+    // Oktave: zwei Belege nötig (eine einzelne schwache Unteroktave kommt bei Klavierklängen und
+    // Sprache im Hintergrund vor)
+    if (k === 2 && present < 2) continue;
+    if (score >= SUB_NEED[k]!) return { f0: g, k };
   }
   return { f0, k: 1 };
 }
@@ -159,12 +169,20 @@ export interface PitchResult {
   poly: number;
 }
 
-function estimatePitch(spos: Float32Array, df: number, fmax: number, floorSpec: Float32Array = spos): PitchResult {
+function estimatePitch(
+  spos: Float32Array,
+  df: number,
+  fmax: number,
+  floorSpec: Float32Array = spos,
+  preSpec: Float32Array | null = null,
+  subCheck = true,
+): PitchResult {
   const y = new Float32Array(spos.length);
   for (let k = 0; k < y.length; k++) y[k] = Math.sqrt(spos[k]!);
   // Grundrauschen (Wurzel-Betrag): Median des Spektrums nach dem Anschlag, 100–4000 Hz
   const floor = Math.sqrt(median(floorSpec, Math.round(100 / df), Math.round(4000 / df)));
   const yPost = floorSpec === spos ? y : floorSpec.map((v) => Math.sqrt(v));
+  const yPre = preSpec ? preSpec.map((v) => Math.sqrt(v)) : null;
   const nGrid = Math.floor(((MIDI_MAX - MIDI_MIN) * 100) / GRID_CENTS) + 1;
   const sal = new Float32Array(nGrid);
   let best = 0;
@@ -182,7 +200,7 @@ function estimatePitch(spos: Float32Array, df: number, fmax: number, floorSpec: 
     for (let h = 2; h <= 8; h += 2) even += peakAt(y, h * sub, df, 1);
     if (odd > 0.55 * even && salience(y, sub, df, fmax) > 0.8 * sal[best]!) f0 = sub;
   }
-  const subRes = subharmonicCheck(y, yPost, f0, df, floor);
+  const subRes = subCheck ? subharmonicCheck(y, yPost, yPre, f0, df, floor) : { f0, k: 1 };
   f0 = subRes.f0;
   // Feinbestimmung über die Teiltonfrequenzen (parabolische Interpolation)
   let num = 0;
@@ -384,11 +402,13 @@ export function onsetPitch(
   const spos = new Float32Array(post.length);
   for (let k = 0; k < post.length; k++) spos[k] = Math.max(0, post[k]! - pre[k]!);
   if (dbg) Object.assign(dbg, { spos, post, pre });
-  let p = estimatePitch(spos, df, fmax, post);
+  let p = estimatePitch(spos, df, fmax, post, pre);
   // Tonwiederholung: Beim erneuten Anschlag desselben Tons wachsen vor allem die oberen
   // Teiltöne. Die Tonhöhe auf dem Zuwachs landet dann auf einem Oberton (Oktave, Duodezime …).
   // Liegt sie auf einem Oberton der Tonhöhe des Gesamtspektrums, gilt die Gesamttonhöhe.
-  const pPost = estimatePitch(post, df, fmax, post);
+  // (ohne Untertonprüfung: im Gesamtspektrum klingen frühere Töne mit, deren Teiltöne einen
+  // tieferen gemeinsamen Grundton vortäuschen, z. B. g' + d'' = Teiltöne von g)
+  const pPost = estimatePitch(post, df, fmax, post, null, false);
   const ratio = p.f0 / pPost.f0;
   const k = Math.round(ratio);
   if (k >= 2 && k <= 6 && Math.abs(1200 * Math.log2(ratio / k)) < 35) {

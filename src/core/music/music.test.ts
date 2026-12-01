@@ -95,7 +95,7 @@ describe('toAbc', () => {
     s.notes[2] = { ...s.notes[2]!, start: new Frac(2, 3), dur: new Frac(1, 3) };
     s.notes[3] = { ...s.notes[3]!, start: new Frac(1), dur: new Frac(3) };
     const abc = toAbc(s);
-    expect(body(abc)).toBe('(3:2:3CDE F6 | G8 |]');
+    expect(body(abc)).toBe('(3CDE F6 | G8 |]');
     expect(parsesCleanly(abc)).toBe(true);
   });
 
@@ -123,5 +123,23 @@ describe('toAbc', () => {
   it('Moll-Tonart im Kopf', () => {
     const abc = toAbc(score({ tonic: 'F', alter: 1, mode: 'minor' }, [[0, 8, 66], [8, 8, 66]]));
     expect(abc).toContain('K:F#m');
+  });
+});
+
+describe('toAbc: Triolen nach einem ganzen Schlag (Nr. 24, Takt 1)', () => {
+  it('schreibt „E2 (3FGF (3EGc B2“ statt einer langen Gruppe', () => {
+    const t = (n: number) => new Frac(n, 3);
+    const notes: ScoreNote[] = [
+      { start: new Frac(0), dur: new Frac(1), rest: false, midi: 63, spelling: { letter: 'E', alter: -1, octave: 4 } },
+      { start: t(3), dur: t(1), rest: false, midi: 65, spelling: { letter: 'F', alter: 0, octave: 4 }, tuplet: 3 },
+      { start: t(4), dur: t(1), rest: false, midi: 67, spelling: { letter: 'G', alter: 0, octave: 4 }, tuplet: 3 },
+      { start: t(5), dur: t(1), rest: false, midi: 65, spelling: { letter: 'F', alter: 0, octave: 4 }, tuplet: 3 },
+      { start: t(6), dur: t(1), rest: false, midi: 63, spelling: { letter: 'E', alter: -1, octave: 4 }, tuplet: 3 },
+      { start: t(7), dur: t(1), rest: false, midi: 67, spelling: { letter: 'G', alter: 0, octave: 4 }, tuplet: 3 },
+      { start: t(8), dur: t(1), rest: false, midi: 72, spelling: { letter: 'C', alter: 0, octave: 5 }, tuplet: 3 },
+      { start: new Frac(3), dur: new Frac(1), rest: false, midi: 70, spelling: { letter: 'B', alter: -1, octave: 4 } },
+    ];
+    const abc = toAbc({ key: { tonic: 'E', alter: -1, mode: 'major' }, meter: { num: 4, den: 4 }, pickup: new Frac(0), bars: 1, notes });
+    expect(abc.trim().split('\n').pop()).toBe('E2 (3FGF (3EGc B2 |]');
   });
 });
