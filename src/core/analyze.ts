@@ -4,7 +4,7 @@
  */
 import { resample } from './dsp/resample';
 import { classify } from './detect/classify';
-import { analyzeOnsets, type NoteCandidate } from './detect/notes';
+import { analyzeOnsets, mergeDoubleOnsets, type NoteCandidate } from './detect/notes';
 import { normalizeOdf, pickPeaks, superflux } from './detect/onsets';
 import { computeSpectrogram } from './detect/spectrogram';
 import { segmentPasses } from './structure/passes';
@@ -45,7 +45,7 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
   const spec = computeSpectrogram(x, ANALYSIS_SR);
   lap('spectrogram');
   const odf = normalizeOdf(superflux(spec));
-  const onsets = pickPeaks(odf);
+  const onsets = mergeDoubleOnsets(x, spec, pickPeaks(odf), odf);
   lap('onsets');
   progress?.(0.4, 'Töne');
   const cands = analyzeOnsets(x, spec, onsets, odf);

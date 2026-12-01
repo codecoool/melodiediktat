@@ -97,8 +97,61 @@ function cancelPartials(y: Float32Array, f0: number, df: number, fmax: number): 
   }
 }
 
-interface PitchResult {
+/**
+ * Untertonprüfung (Oktave, Duodezime, Doppeloktave). Ein Lautsprecher, das Handymikrofon oder der
+ * Raum können einzelne Frequenzbereiche stark betonen (bei Marlos Aufnahmen um 1 kHz, +15 bis
+ * +25 dB). Dann ist bei e' der 3. Teilton (h'') viel stärker als Grundton und 2. Teilton, und die
+ * harmonische Summe wählt h''. Klingen unterhalb der gefundenen Tonhöhe f die Teiltöne
+ * 1·f/k … (k−1)·f/k als deutliche Spitzen mit, ist f selbst nur ein Oberton von f/k.
+ * Gearbeitet wird auf dem Zuwachs-Spektrum (nach minus vor dem Anschlag): Ein noch klingender
+ * tieferer Ton erscheint dort nicht.
+ */
+const SUB_REL = 0.15; // Teiltöne unterhalb: im Mittel mind. 15 % (Wurzel-Betrag, ≈ −33 dB Betrag) des Teiltons bei f
+const SUB_REL_OCT = 0.2; // bei der Oktave mind. 20 % (≈ −28 dB)
+const SUB_FLOOR = 3; // jeder mind. 3× über dem Grundrauschen (Wurzel-Betrag, ≈ +19 dB Betrag)
+const SUB_PROM = 2; // … und eine echte Spitze: 2× über dem Median der Umgebung (≈ +12 dB)
+const SUB_MIN_MIDI = 48; // Unterton nicht tiefer als c (C3): Melodie im Violinschlüssel
+function median(arr: Float32Array, a: number, b: number): number {
+  const v = Array.from(arr.subarray(Math.max(1, a), Math.min(arr.length, b))).sort((p, q) => p - q);
+  return v.length ? v[Math.floor(v.length / 2)]! : 0;
+}
+function subharmonicCheck(y: Float32Array, yPost: Float32Array, f0: number, df: number, floor: number): { f0: number; k: number } {
+  const ref = peakAt(y, f0, df, 2);
+  if (ref <= 0) return { f0, k: 1 };
+  for (const k of [4, 3, 2]) {
+    const g = f0 / k;
+    if (g < midiToHz(SUB_MIN_MIDI)) continue;
+    let ok = 0;
+    let rel = 0;
+    for (let j = 1; j < k; j++) {
+      const v = peakAt(y, j * g, df, 2);
+      const w = Math.max(3, Math.round((0.3 * g) / df));
+      const c = Math.round((j * g) / df);
+      // Umgebung im Spektrum nach dem Anschlag (nicht im Zuwachs, der ist im Rauschen halb null)
+      const around = median(yPost, c - w, c + w + 1);
+      if (v >= SUB_FLOOR * floor && v >= SUB_PROM * around) ok++;
+      rel += v / ref;
+    }
+    const need = k === 4 ? 2 : k - 1;
+    if (ok < need || rel / (k - 1) < (k === 2 ? SUB_REL_OCT : SUB_REL)) continue;
+    // Oktave (k = 2): nur ein Teilton unterhalb als Beleg. Klangfarben mit schwacher
+    // Unteroktave kommen vor (−35 dB bei Klavier-Samples, Sprache im Hintergrund), daher muss
+    // auch der 3. Teilton von f/2 (= 1,5·f, kein Teilton von f) als Spitze da sein.
+    if (k === 2) {
+      const v3 = peakAt(y, 3 * g, df, 2);
+      const c3 = Math.round((3 * g) / df);
+      const w3 = Math.max(3, Math.round((0.3 * g) / df));
+      if (!(v3 >= SUB_FLOOR * floor && v3 >= SUB_PROM * median(yPost, c3 - w3, c3 + w3 + 1))) continue;
+    }
+    return { f0: g, k };
+  }
+  return { f0, k: 1 };
+}
+
+export interface PitchResult {
   residual: number;
+  /** Untertonprüfung: 1 = unverändert, k = Tonhöhe durch k geteilt */
+  subK: number;
   f0: number;
   salience: number;
   peakiness: number;
@@ -106,9 +159,12 @@ interface PitchResult {
   poly: number;
 }
 
-function estimatePitch(spos: Float32Array, df: number, fmax: number): PitchResult {
+function estimatePitch(spos: Float32Array, df: number, fmax: number, floorSpec: Float32Array = spos): PitchResult {
   const y = new Float32Array(spos.length);
   for (let k = 0; k < y.length; k++) y[k] = Math.sqrt(spos[k]!);
+  // Grundrauschen (Wurzel-Betrag): Median des Spektrums nach dem Anschlag, 100–4000 Hz
+  const floor = Math.sqrt(median(floorSpec, Math.round(100 / df), Math.round(4000 / df)));
+  const yPost = floorSpec === spos ? y : floorSpec.map((v) => Math.sqrt(v));
   const nGrid = Math.floor(((MIDI_MAX - MIDI_MIN) * 100) / GRID_CENTS) + 1;
   const sal = new Float32Array(nGrid);
   let best = 0;
@@ -126,6 +182,8 @@ function estimatePitch(spos: Float32Array, df: number, fmax: number): PitchResul
     for (let h = 2; h <= 8; h += 2) even += peakAt(y, h * sub, df, 1);
     if (odd > 0.55 * even && salience(y, sub, df, fmax) > 0.8 * sal[best]!) f0 = sub;
   }
+  const subRes = subharmonicCheck(y, yPost, f0, df, floor);
+  f0 = subRes.f0;
   // Feinbestimmung über die Teiltonfrequenzen (parabolische Interpolation)
   let num = 0;
   let den = 0;
@@ -155,7 +213,7 @@ function estimatePitch(spos: Float32Array, df: number, fmax: number): PitchResul
     for (let k = Math.max(1, c - 2); k <= Math.min(spos.length - 1, c + 2); k++) harm += spos[k]! * spos[k]!;
   }
   const sorted = Float32Array.from(sal).sort();
-  const median = sorted[Math.floor(sorted.length / 2)]! || 1e-9;
+  const med = sorted[Math.floor(sorted.length / 2)]! || 1e-9;
   // Mehrstimmigkeit: Teiltöne des Grundtons (mit Inharmonizität) löschen und neu suchen
   const rest = Float32Array.from(y);
   let poly = 1;
@@ -186,7 +244,7 @@ function estimatePitch(spos: Float32Array, df: number, fmax: number): PitchResul
     poly++;
     cur = midiToHz(MIDI_MIN + (b2 * GRID_CENTS) / 100);
   }
-  return { f0, salience: sal[best]!, peakiness: sal[best]! / median, harmonicity: total > 0 ? harm / total : 0, poly, residual };
+  return { f0, salience: sal[best]!, peakiness: sal[best]! / med, harmonicity: total > 0 ? harm / total : 0, poly, residual, subK: subRes.k };
 }
 
 /** Teiltonenergie (linear) eines Grundtons im Frame n des Kurzzeitspektrums. */
@@ -292,45 +350,99 @@ function findRelease(envDb: number[], peakIdx: number, sr: number, hop: number):
   return -1;
 }
 
-export function analyzeOnsets(x: Float32Array, spec: Spectrogram, onsetFrames: number[], odf: Float32Array): NoteCandidate[] {
-  const sr = spec.sr;
+/**
+ * Tonhöhe eines Anschlags: harmonische Summe auf dem neu hinzugekommenen Spektrum (nach dem Onset
+ * minus davor), mit Oktav-/Untertonprüfung und Sonderfall Tonwiederholung.
+ * s0 = Onset (Samples), sPrev/sNext = vorheriger/nächster Onset.
+ */
+export function onsetPitch(
+  x: Float32Array,
+  sr: number,
+  s0: number,
+  sPrev: number,
+  sNext: number,
+  dbg?: { spos?: Float32Array; post?: Float32Array; pre?: Float32Array },
+): PitchResult {
   const df = sr / PITCH_FFT;
   const fmax = Math.min(7000, sr / 2 - 200);
+  const startPost = s0 + Math.round(0.01 * sr);
+  let len = 4096;
+  while (len > 1024 && startPost + len > sNext) len /= 2;
+  const post = magnitudeSpectrum(x, startPost, len, PITCH_FFT);
+  // Vergleichsspektrum direkt vor dem Onset, nicht weiter zurück als bis zum vorigen Onset
+  let preLen = len;
+  while (preLen > 512 && s0 - Math.round(0.005 * sr) - preLen < sPrev + Math.round(0.01 * sr)) preLen /= 2;
+  const pre = magnitudeSpectrum(x, s0 - Math.round(0.005 * sr) - preLen, preLen, PITCH_FFT);
+  // Der Onset liegt manchmal hinter dem Beginn des Anschlags (erst der laute Oberton löst ihn
+  // aus). Dann enthält das Fenster direkt davor schon den neuen Ton. Ein zweites, früheres
+  // Fenster (60 ms davor) begrenzt das Vergleichsspektrum nach oben (Minimum je Frequenz).
+  const early = s0 - Math.round(0.065 * sr) - preLen;
+  if (early >= sPrev + Math.round(0.03 * sr)) {
+    const pre2 = magnitudeSpectrum(x, early, preLen, PITCH_FFT);
+    for (let k = 0; k < pre.length; k++) if (pre2[k]! < pre[k]!) pre[k] = pre2[k]!;
+  }
+  const spos = new Float32Array(post.length);
+  for (let k = 0; k < post.length; k++) spos[k] = Math.max(0, post[k]! - pre[k]!);
+  if (dbg) Object.assign(dbg, { spos, post, pre });
+  let p = estimatePitch(spos, df, fmax, post);
+  // Tonwiederholung: Beim erneuten Anschlag desselben Tons wachsen vor allem die oberen
+  // Teiltöne. Die Tonhöhe auf dem Zuwachs landet dann auf einem Oberton (Oktave, Duodezime …).
+  // Liegt sie auf einem Oberton der Tonhöhe des Gesamtspektrums, gilt die Gesamttonhöhe.
+  const pPost = estimatePitch(post, df, fmax, post);
+  const ratio = p.f0 / pPost.f0;
+  const k = Math.round(ratio);
+  if (k >= 2 && k <= 6 && Math.abs(1200 * Math.log2(ratio / k)) < 35) {
+    // nur wenn auch Grundton und ungerade Teiltöne neu angeschlagen wurden (sonst echter Sprung
+    // um eine Oktave/Duodezime über einem weiterklingenden Ton)
+    let a = 0;
+    let b = 0;
+    for (const h of [1, 3, 5]) {
+      a += peakAt(post, h * pPost.f0, df, 1);
+      b += peakAt(pre, h * pPost.f0, df, 1);
+    }
+    if (20 * Math.log10((a + 1e-9) / (b + 1e-9)) >= 3) p = { ...p, f0: pPost.f0 };
+  }
+  return p;
+}
+
+/**
+ * Doppel-Onsets zusammenfassen: Manche Klänge (z. B. über einen Lautsprecher mit starker
+ * Resonanz) lösen zwei Onsets aus, erst den Anschlag, 40–100 ms später den Anstieg eines starken
+ * Obertons. Liegen zwei Onsets so dicht, ist der erste der stärkere und liegt die Tonhöhe des
+ * zweiten auf einem Oberton (Oktave, Duodezime, Doppeloktave) des ersten, gehört der zweite zum
+ * selben Ton.
+ */
+export const DOUBLE_ONSET_S = 0.1;
+export function mergeDoubleOnsets(x: Float32Array, spec: Spectrogram, onsetFrames: number[], odf: Float32Array): number[] {
+  const sr = spec.sr;
+  const out = [...onsetFrames];
+  for (let i = 0; i + 1 < out.length; i++) {
+    const a = out[i]! * spec.hop;
+    const b = out[i + 1]! * spec.hop;
+    if (b - a > DOUBLE_ONSET_S * sr || odf[out[i]!]! < odf[out[i + 1]!]!) continue;
+    const prev = i > 0 ? out[i - 1]! * spec.hop : -Infinity;
+    const after = i + 2 < out.length ? out[i + 2]! * spec.hop : x.length;
+    const pa = onsetPitch(x, sr, a, prev, b);
+    const pb = onsetPitch(x, sr, b, a, after);
+    const r = pb.f0 / pa.f0;
+    const k = Math.round(r);
+    if (k >= 2 && k <= 4 && Math.abs(1200 * Math.log2(r / k)) < 50) {
+      out.splice(i + 1, 1);
+      i--;
+    }
+  }
+  return out;
+}
+
+export function analyzeOnsets(x: Float32Array, spec: Spectrogram, onsetFrames: number[], odf: Float32Array): NoteCandidate[] {
+  const sr = spec.sr;
   const out: NoteCandidate[] = [];
   for (let i = 0; i < onsetFrames.length; i++) {
     const n0 = onsetFrames[i]!;
     const nNext = i + 1 < onsetFrames.length ? onsetFrames[i + 1]! : spec.frames;
     const s0 = n0 * spec.hop;
     const sNext = nNext * spec.hop;
-    const startPost = s0 + Math.round(0.01 * sr);
-    let len = 4096;
-    while (len > 1024 && startPost + len > sNext) len /= 2;
-    const post = magnitudeSpectrum(x, startPost, len, PITCH_FFT);
-    // Vergleichsspektrum direkt vor dem Onset, nicht weiter zurück als bis zum vorigen Onset
-    const sPrev = i > 0 ? onsetFrames[i - 1]! * spec.hop : -Infinity;
-    let preLen = len;
-    while (preLen > 512 && s0 - Math.round(0.005 * sr) - preLen < sPrev + Math.round(0.01 * sr)) preLen /= 2;
-    const pre = magnitudeSpectrum(x, s0 - Math.round(0.005 * sr) - preLen, preLen, PITCH_FFT);
-    const spos = new Float32Array(post.length);
-    for (let k = 0; k < post.length; k++) spos[k] = Math.max(0, post[k]! - pre[k]!);
-    let p = estimatePitch(spos, df, fmax);
-    // Tonwiederholung: Beim erneuten Anschlag desselben Tons wachsen vor allem die oberen
-    // Teiltöne. Die Tonhöhe auf dem Zuwachs landet dann auf einem Oberton (Oktave, Duodezime …).
-    // Liegt sie auf einem Oberton der Tonhöhe des Gesamtspektrums, gilt die Gesamttonhöhe.
-    const pPost = estimatePitch(post, df, fmax);
-    const ratio = p.f0 / pPost.f0;
-    const k = Math.round(ratio);
-    if (k >= 2 && k <= 6 && Math.abs(1200 * Math.log2(ratio / k)) < 35) {
-      // nur wenn auch Grundton und ungerade Teiltöne neu angeschlagen wurden (sonst echter Sprung
-      // um eine Oktave/Duodezime über einem weiterklingenden Ton)
-      let a = 0;
-      let b = 0;
-      for (const h of [1, 3, 5]) {
-        a += peakAt(post, h * pPost.f0, df, 1);
-        b += peakAt(pre, h * pPost.f0, df, 1);
-      }
-      if (20 * Math.log10((a + 1e-9) / (b + 1e-9)) >= 3) p = { ...p, f0: pPost.f0 };
-    }
+    const p = onsetPitch(x, sr, s0, i > 0 ? onsetFrames[i - 1]! * spec.hop : -Infinity, sNext);
     const midiFloat = 69 + 12 * Math.log2(p.f0 / 440);
 
     // Zeitverlauf der Teiltonenergie (bis zum nächsten deutlichen Onset, höchstens 2,5 s)

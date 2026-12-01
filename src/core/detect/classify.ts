@@ -70,6 +70,22 @@ export function classify(cands: NoteCandidate[], minMidi = 40, maxMidi = 96): vo
       }
     }
   }
+  // Schwacher erneuter Onset auf derselben Tonhöhe, während der Ton noch klingt (Schwebung,
+  // Lautsprecher-Resonanz): kein neuer Anschlag. Echte Tonwiederholungen haben einen
+  // deutlichen Pegelanstieg.
+  for (let i = 0; i < cands.length; i++) {
+    const c = cands[i]!;
+    if (c.kind !== 'melody') continue;
+    for (let j = i - 1; j >= 0 && cands[j]!.t > c.t - 0.4; j--) {
+      const p = cands[j]!;
+      if (p.kind !== 'melody') continue;
+      if (p.midi === c.midi && c.t < p.soundEnd && c.attackRise < 6 && c.odf < 0.5) {
+        c.kind = 'noise';
+        c.ghost = true;
+      }
+      break;
+    }
+  }
   // Tonlage: Die Melodie liegt in einem engen Bereich. Weit darunter liegen meist Sprechstimme
   // (Grundton 85–160 Hz) oder Basstöne der Kadenz.
   const strong = cands.filter((c) => c.kind === 'melody' && c.pianoScore >= 0.6).map((c) => c.midi).sort((a, b) => a - b);
