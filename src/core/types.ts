@@ -23,14 +23,34 @@ export interface Meter {
   den: number;
 }
 
+/** Anfangston: Buchstabe, Vorzeichen und (wenn bekannt) Oktave (4 = eingestrichen). */
+export interface StartNote {
+  letter: Letter;
+  alter: number;
+  octave?: number;
+}
+
 /** Angaben vor dem Diktat. */
 export interface Settings {
   key: Key;
-  /** Anfangston ohne Oktave; null = nicht angegeben */
-  startNote: { letter: Letter; alter: number } | null;
+  /** Anfangston; ist er angegeben, gilt er als sicher (Marlo, 1.12.2026). null = nicht angegeben */
+  startNote: StartNote | null;
   meter: Meter;
   /** Auftakt in Viertelschlägen (0 = kein Auftakt) */
   pickup: Frac;
+  /** Anzahl der Takte ohne Auftakt; null/fehlend = automatisch erkennen */
+  bars?: number | null;
+  /**
+   * true: Überbindungen über den Taktstrich und Pausen kommen vor.
+   * false/fehlend: keine Überbindungen (jeder Takt beginnt mit einem Ton auf der Eins),
+   * Pausen nur bei sehr deutlicher Lücke.
+   */
+  tiesAndRests?: boolean;
+}
+
+/** MIDI-Nummer des Anfangstons, falls die Oktave angegeben ist. */
+export function startMidi(s: StartNote): number | null {
+  return s.octave === undefined || s.octave === null ? null : 12 * (s.octave + 1) + NATURAL_PC[s.letter] + s.alter;
 }
 
 /** Ton oder Pause der erkannten bzw. richtigen Melodie. */

@@ -420,6 +420,13 @@ export function mergeDoubleOnsets(x: Float32Array, spec: Spectrogram, onsetFrame
     const a = out[i]! * spec.hop;
     const b = out[i + 1]! * spec.hop;
     if (b - a > DOUBLE_ONSET_S * sr || odf[out[i]!]! < odf[out[i + 1]!]!) continue;
+    // Deutlich schwächerer zweiter Onset sehr dicht hinter einem starken: kein eigener Ton
+    // (zwei Melodietöne im Abstand < 80 ms kommen in Diktaten nicht vor)
+    if (b - a <= 0.08 * sr && odf[out[i + 1]!]! <= 0.5 * odf[out[i]!]!) {
+      out.splice(i + 1, 1);
+      i--;
+      continue;
+    }
     const prev = i > 0 ? out[i - 1]! * spec.hop : -Infinity;
     const after = i + 2 < out.length ? out[i + 2]! * spec.hop : x.length;
     const pa = onsetPitch(x, sr, a, prev, b);

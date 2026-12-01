@@ -100,30 +100,291 @@ function renditionScales(st: Structure): number[] {
   });
 }
 
+export interface QuantizeOptions {
+  /** Anzahl der Takte (ohne Auftakt), falls bekannt */
+  bars?: number | null;
+  /** Überbindungen und Pausen erlaubt (sonst: jeder Takt beginnt mit einem Ton, Pausen selten) */
+  tiesAndRests?: boolean;
+}
+
 export function quantize(
   st: Structure,
   barQuarters: number,
   pickupQuarters: number,
   p: RhythmParams = DEFAULT_RHYTHM,
+  opts: QuantizeOptions = {},
+): RhythmResult {
+  const free = !!opts.tiesAndRests || opts.tiesAndRests === undefined;
+  if (opts.bars && opts.bars > 0) {
+    const r = quantizeFixed(st, barQuarters, pickupQuarters, opts.bars, free, p);
+    if (r) return r;
+  }
+  return quantizeFree(st, barQuarters, pickupQuarters, p, free);
+}
+
+/** Konsens-Abstände je Tonpaar (Median über alle Durchgänge nach Tempo-Normierung). */
+function consensusIoi(st: Structure): { ioi: number[]; nObs: number[] } {
+  const N = st.ref.length;
+  const scales = renditionScales(st);
+  const ioi: number[] = [];
+  const nObs: number[] = [];
+  for (let i = 0; i + 1 < N; i++) {
+    // Abstände aus Durchgängen mit eingeschobener Zusatznote nur, wenn es keine anderen gibt
+    const clean: number[] = [];
+    const all: number[] = [];
+    st.renditions.forEach((r, k) => {
+      const a = r.notes[i];
+      const b = r.notes[i + 1];
+      if (!a || !b) return;
+      const v = (b.t - a.t) / scales[k]!;
+      all.push(v);
+      if (!r.cleanNext || r.cleanNext[i]) clean.push(v);
+    });
+    const v = clean.length ? clean : all;
+    ioi.push(v.length ? median(v) : NaN);
+    nObs.push(v.length);
+  }
+  return { ioi, nObs };
+}
+
+/**
+ * Pausen aus Loslass-Lücken: Ton deutlich vor dem nächsten Anschlag losgelassen.
+ * minGap in Schlägen (Mitte / letzter Ton).
+ */
+function restsFromReleases(st: Structure, posOut: number[], tauOut: number[], endPos: number, minGapMid: number, minGapLast: number): QuantNote[] {
+  const N = st.ref.length;
+  const notes: QuantNote[] = [];
+  for (let i = 0; i < N; i++) {
+    const next = i + 1 < N ? posOut[i + 1]! : endPos;
+    const d = next - posOut[i]!;
+    const gaps: number[] = [];
+    let present = 0;
+    st.renditions.forEach((r) => {
+      const a = r.notes[i];
+      if (!a) return;
+      present++;
+      if (!Number.isFinite(a.release)) return;
+      const b = i + 1 < N ? r.notes[i + 1] : null;
+      if (b) {
+        const span = b.t - a.t;
+        if (span > 0) gaps.push(((b.t - a.release) / span) * (d / UNIT));
+      } else if (i === N - 1) {
+        gaps.push(d / UNIT - (a.release - a.t) / tauOut[i]!);
+      }
+    });
+    let dur = d;
+    if (gaps.length && gaps.length >= 0.5 * present) {
+      const g = median(gaps);
+      const minGap = i === N - 1 ? minGapLast : minGapMid;
+      if (g >= minGap && d >= 6) {
+        let best = 0;
+        let bc = Infinity;
+        for (const rest of [3, 6, 9, 12, 18, 24, 36]) {
+          const n = d - rest;
+          if (n < 3 || durationCost(n) >= 3) continue;
+          const c = Math.abs(rest / UNIT - g) + 0.4 * durationCost(n) + 0.4 * durationCost(rest);
+          if (c < bc) {
+            bc = c;
+            best = rest;
+          }
+        }
+        if (best > 0) dur = d - best;
+      }
+    }
+    notes.push({ pos: posOut[i]!, dur, restAfter: d - dur });
+  }
+  return notes;
+}
+
+/** Unsichere Takte: beobachteter Abstand passt schlecht zum gewählten Notenwert. */
+function uncertainBars(ioi: number[], posOut: number[], tauOut: number[], BL: number): number[] {
+  const uncertain = new Set<number>();
+  for (let i = 0; i + 1 < posOut.length; i++) {
+    const obs = ioi[i]!;
+    if (!Number.isFinite(obs)) continue;
+    const beats = obs / tauOut[i + 1]!;
+    const d = (posOut[i + 1]! - posOut[i]!) / UNIT;
+    if (Math.abs(Math.log(beats / d)) > 0.18) uncertain.add(Math.floor((posOut[i]! - BL) / BL) + 1);
+  }
+  return [...uncertain].filter((b) => b >= 1).sort((a, b) => a - b);
+}
+
+function tempoGrid(p: RhythmParams): { tauBins: number[]; logTau: number[]; tempoPrior: number[]; moveCost: number[]; moves: number } {
+  const tauBins: number[] = [];
+  for (let t = p.tauMin; t <= p.tauMax; t *= 1 + p.tauStep) tauBins.push(t);
+  // Tempo-Vorwissen: Diktate werden meist mit 55–120 Schlägen pro Minute gespielt
+  const tempoPrior = tauBins.map((t) => {
+    const x = Math.max(0, Math.log(0.5 / t), Math.log(t / 1.1));
+    return 30 * x * x;
+  });
+  const moves = 3;
+  const moveCost: number[] = [];
+  for (let dt = -moves; dt <= moves; dt++) {
+    const step = dt * Math.log(1 + p.tauStep);
+    moveCost.push((step * step) / (2 * p.tempoSigma * p.tempoSigma));
+  }
+  return { tauBins, logTau: tauBins.map(Math.log), tempoPrior, moveCost, moves };
+}
+
+/**
+ * Rhythmus bei bekannter Taktanzahl (Normalfall bei Marlo: 4 Takte 4/4).
+ * Ein gemeinsamer Viterbi über alle Töne: Die Melodie füllt genau `bars` Takte. Ohne
+ * Überbindungen darf kein Ton über einen Taktstrich reichen, d. h. jeder Takt beginnt mit
+ * einem Ton auf der Eins, und jeder Takt ergibt genau seine Länge. Die Anfänge und Enden der
+ * Ausschnitte (Stimmen für Taktgrenzen) gehen als weiche Belohnung ein.
+ * Gibt null zurück, wenn es keine passende Lösung gibt (dann allgemeines Verfahren).
+ */
+function quantizeFixed(st: Structure, barQuarters: number, pickupQuarters: number, bars: number, free: boolean, p: RhythmParams): RhythmResult | null {
+  const N = st.ref.length;
+  const BL = Math.round(barQuarters * UNIT);
+  const P = Math.round(pickupQuarters * UNIT);
+  const start = BL - P; // erster Ton: Beginn des Auftakts bzw. Eins von Takt 1
+  const end = BL + bars * BL - P; // Ende des letzten (um den Auftakt verkürzten) Takts
+  const MIN_D = 3;
+  if (N < 1 || (end - start) < N * MIN_D) return null;
+  if (!free && N < bars) return null; // jeder Takt braucht mindestens einen Ton
+  const { ioi, nObs } = consensusIoi(st);
+  const { tauBins, logTau, tempoPrior, moveCost, moves } = tempoGrid(p);
+  const T = tauBins.length;
+  const metric = (a: number) => a - BL;
+  const isBar = (a: number) => a >= BL && (a - BL) % BL === 0;
+  // nächster Taktstrich echt nach a
+  const nextBar = (a: number) => (a < BL ? BL : BL + (Math.floor((a - BL) / BL) + 1) * BL);
+  const votes = (i: number) => Math.min(4, st.boundaryVotes[i] ?? 0);
+  const VOTE_W = 1.2;
+  const lo = (i: number) => start + i * MIN_D;
+  const hi = (i: number) => end - (N - i) * MIN_D + 1; // exklusiv
+
+  type Layer = { lo: number; hi: number; cost: Float64Array; back: Int32Array };
+  const layers: Layer[] = [];
+  {
+    const l0 = start;
+    const h0 = free ? Math.min(hi(0), start + BL) : start + 1;
+    const cost = new Float64Array((h0 - l0) * T).fill(Infinity);
+    for (let a = l0; a < h0; a++) {
+      const pc = positionCost(metric(a), BL);
+      if (pc >= 9) continue;
+      // Pause vor dem ersten Ton: selten, je länger desto unwahrscheinlicher
+      const c = (a > l0 ? 2.5 + (2 * (a - l0)) / UNIT : 0) + Math.max(0, pc);
+      for (let t = 0; t < T; t++) cost[(a - l0) * T + t] = c;
+    }
+    layers.push({ lo: l0, hi: h0, cost, back: new Int32Array((h0 - l0) * T).fill(-1) });
+  }
+  const statCache = new Map<number, number>();
+  for (let i = 0; i + 1 < N; i++) {
+    const prev = layers[i]!;
+    const L = lo(i + 1);
+    const H = hi(i + 1);
+    if (H <= L) return null;
+    const cost = new Float64Array((H - L) * T).fill(Infinity);
+    const back = new Int32Array((H - L) * T).fill(-1);
+    const obs = ioi[i]!;
+    const n = Math.min(4, nObs[i]!);
+    const sig = p.sigma + (Number.isFinite(obs) ? 0.02 / Math.max(0.1, obs) : 0);
+    const w = n > 0 ? Math.sqrt(n) / (2 * sig * sig) : 0;
+    const logObs = Number.isFinite(obs) ? Math.log(obs) : 0;
+    const v = votes(i + 1);
+    // Beam: nur Zustände nahe am bisher besten weiterverfolgen
+    let best = Infinity;
+    for (let k = 0; k < prev.cost.length; k++) if (prev.cost[k]! < best) best = prev.cost[k]!;
+    const limit = best + 40;
+    for (let a = prev.lo; a < prev.hi; a++) {
+      const rowA = (a - prev.lo) * T;
+      let anyFinite = false;
+      for (let t = 0; t < T; t++) if (prev.cost[rowA + t]! <= limit) { anyFinite = true; break; }
+      if (!anyFinite) continue;
+      const ta = subType(metric(a));
+      const bMax = Math.min(H - 1, a + BL, free ? Infinity : nextBar(a));
+      for (let b = Math.max(L, a + 1); b <= bMax; b++) {
+        const d = b - a;
+        const tb = subType(metric(b));
+        const sameBeat = Math.floor(metric(a) / 12) === Math.floor(metric(b) / 12);
+        if (sameBeat && ta !== '0' && tb !== '0' && ta !== tb) continue;
+        const key = d * 100000 + (((metric(b) % BL) + BL) % BL);
+        let stat = statCache.get(key);
+        if (stat === undefined) {
+          stat = durationCost(d) + Math.max(-0.2, positionCost(metric(b), BL));
+          statCache.set(key, stat);
+        }
+        if (stat >= 9) continue;
+        // Taktgrenzen-Stimmen aus den Ausschnitten (mit Pausen/Überbindungen kann der erste Ton
+        // eines Ausschnitts auch nach der Eins liegen: dann keine Strafe)
+        if (v > 0) stat += isBar(b) ? -VOTE_W * v : free ? 0 : 0.5 * VOTE_W * v;
+        const logD = Math.log(d / UNIT);
+        const rowB = (b - L) * T;
+        for (let t = 0; t < T; t++) {
+          const base = prev.cost[rowA + t]!;
+          if (base > limit) continue;
+          const bc = base + stat;
+          for (let k = 0; k <= 2 * moves; k++) {
+            const t2 = t + k - moves;
+            if (t2 < 0 || t2 >= T) continue;
+            const dev = logObs - logD - logTau[t2]!;
+            const c = bc + moveCost[k]! + tempoPrior[t2]! + (n > 0 ? w * dev * dev : 0);
+            const idx = rowB + t2;
+            if (c < cost[idx]!) {
+              cost[idx] = c;
+              back[idx] = rowA + t;
+            }
+          }
+        }
+      }
+    }
+    layers.push({ lo: L, hi: H, cost, back });
+  }
+  // Ende: letzter Ton reicht bis zum Ende des letzten Takts (ohne Überbindung: im letzten Takt)
+  const last = layers[N - 1]!;
+  let bestIdx = -1;
+  let bestCost = Infinity;
+  for (let a = last.lo; a < last.hi; a++) {
+    const d = end - a;
+    if (d <= 0 || d > (free ? 2 * BL : BL)) continue;
+    if (!free && nextBar(a) < end) continue;
+    const c0 = durationCost(Math.min(d, 48)) * 0.5 + (d > BL ? 2 : 0);
+    for (let t = 0; t < T; t++) {
+      const c = last.cost[(a - last.lo) * T + t]! + c0;
+      if (c < bestCost) {
+        bestCost = c;
+        bestIdx = (a - last.lo) * T + t;
+      }
+    }
+  }
+  if (bestIdx < 0 || !Number.isFinite(bestCost)) return null;
+  const posOut = new Array<number>(N);
+  const tauOut = new Array<number>(N);
+  let idx = bestIdx;
+  for (let i = N - 1; i >= 0; i--) {
+    const Lr = layers[i]!;
+    posOut[i] = Lr.lo + Math.floor(idx / T);
+    tauOut[i] = tauBins[idx % T]!;
+    idx = Lr.back[idx]!;
+  }
+  // Pausen: ohne Überbindungen/Pausen-Option nur bei sehr deutlicher Lücke
+  const notes = free ? restsFromReleases(st, posOut, tauOut, end, 0.6, 0.75) : restsFromReleases(st, posOut, tauOut, end, 1.5, 2.0);
+  return {
+    notes,
+    leadRest: Math.max(0, posOut[0]! - start),
+    bars,
+    barUnits: BL,
+    pickupUnits: P,
+    tau: tauOut,
+    uncertainBars: uncertainBars(ioi, posOut, tauOut, BL),
+  };
+}
+
+/** Allgemeines Verfahren (Taktanzahl unbekannt): Taktgrenzen aus der Strukturerkennung. */
+function quantizeFree(
+  st: Structure,
+  barQuarters: number,
+  pickupQuarters: number,
+  p: RhythmParams,
+  rests: boolean,
 ): RhythmResult {
   const N = st.ref.length;
   const BL = Math.round(barQuarters * UNIT);
   const P = Math.round(pickupQuarters * UNIT);
-  const scales = renditionScales(st);
-
   // Konsens-Abstände (in Sekunden des Bezugs-Durchgangs)
-  const ioi: number[] = [];
-  const nObs: number[] = [];
-  for (let i = 0; i + 1 < N; i++) {
-    const v: number[] = [];
-    st.renditions.forEach((r, k) => {
-      const a = r.notes[i];
-      const b = r.notes[i + 1];
-      if (a && b) v.push((b.t - a.t) / scales[k]!);
-    });
-    ioi.push(v.length ? median(v) : NaN);
-    nObs.push(v.length);
-  }
+  const { ioi, nObs } = consensusIoi(st);
 
   // Erlaubte Positionen je Ton aus den Taktgrenzen. Ursprung = Beginn von Takt 0 (Auftakt-Takt),
   // d. h. Takt 1 beginnt bei BL; ein Auftakt der Länge P liegt in [BL − P, BL).
@@ -265,59 +526,10 @@ export function quantize(
   }
   const bars = constrained ? K : Math.max(1, Math.round((bestEnd + P - BL) / BL));
 
-  // Pausen: Ton deutlich (≥ 0,6 Schläge) vor dem nächsten Anschlag losgelassen
-  const notes: QuantNote[] = [];
-  for (let i = 0; i < N; i++) {
-    const next = i + 1 < N ? posOut[i + 1]! : bestEnd;
-    const d = next - posOut[i]!;
-    const gaps: number[] = [];
-    let present = 0;
-    st.renditions.forEach((r) => {
-      const a = r.notes[i];
-      if (!a) return;
-      present++;
-      if (!Number.isFinite(a.release)) return;
-      const b = i + 1 < N ? r.notes[i + 1] : null;
-      if (b) {
-        const span = b.t - a.t;
-        if (span > 0) gaps.push(((b.t - a.release) / span) * (d / UNIT));
-      } else if (i === N - 1) {
-        gaps.push(d / UNIT - (a.release - a.t) / (tauOut[i]! * (r.notes[i] ? 1 : 1)));
-      }
-    });
-    let dur = d;
-    if (gaps.length && gaps.length >= 0.5 * present) {
-      const g = median(gaps);
-      const minGap = i === N - 1 ? 0.75 : 0.6;
-      if (g >= minGap && d >= 6) {
-        let best = 0;
-        let bc = Infinity;
-        for (const rest of [3, 6, 9, 12, 18, 24, 36]) {
-          const n = d - rest;
-          if (n < 3 || durationCost(n) >= 3) continue;
-          const c = Math.abs(rest / UNIT - g) + 0.4 * durationCost(n) + 0.4 * durationCost(rest);
-          if (c < bc) {
-            bc = c;
-            best = rest;
-          }
-        }
-        if (best > 0) dur = d - best;
-      }
-    }
-    notes.push({ pos: posOut[i]!, dur, restAfter: d - dur });
-  }
+  // Pausen: Ton deutlich vor dem nächsten Anschlag losgelassen
+  const notes = rests ? restsFromReleases(st, posOut, tauOut, bestEnd, 0.6, 0.75) : restsFromReleases(st, posOut, tauOut, bestEnd, 1.5, 2.0);
   const leadRest = Math.max(0, posOut[0]! - (BL - P));
 
-  // Unsichere Takte: Abstand liegt zwischen zwei plausiblen Werten
-  const uncertain = new Set<number>();
-  for (let i = 0; i + 1 < N; i++) {
-    const obs = ioi[i]!;
-    if (!Number.isFinite(obs)) continue;
-    const beats = obs / tauOut[i + 1]!;
-    const d = (posOut[i + 1]! - posOut[i]!) / UNIT;
-    const err = Math.abs(Math.log(beats / d));
-    if (err > 0.18) uncertain.add(Math.floor(metric(posOut[i]!) / BL) + 1);
-  }
   return {
     notes,
     leadRest,
@@ -325,6 +537,6 @@ export function quantize(
     barUnits: BL,
     pickupUnits: P,
     tau: tauOut,
-    uncertainBars: [...uncertain].filter((b) => b >= 1).sort((a, b) => a - b),
+    uncertainBars: uncertainBars(ioi, posOut, tauOut, BL),
   };
 }

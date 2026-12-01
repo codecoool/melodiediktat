@@ -13,6 +13,11 @@ export interface Rendition {
   pass: number;
   /** Notenbelegung je Referenzindex (oder null) */
   notes: Array<PNote | null>;
+  /**
+   * true, wenn auf den Ton an Referenzindex r im Durchgang direkt der Ton r+1 folgt (keine
+   * eingeschobene Zusatznote, z. B. doppelter Onset): Nur dann ist der Abstand verlässlich.
+   */
+  cleanNext?: boolean[];
   rStart: number;
   rEnd: number;
   matches: number;
@@ -113,6 +118,10 @@ export function inferStructure(passes: Pass[], prefer: PitchPreference = () => 0
     const ins: Array<Map<number, number>> = Array.from({ length: N + 1 }, () => new Map());
     const covOther = new Array<number>(N).fill(0);
     const covFrag = new Array<number>(N).fill(0);
+    // Tonwiederholung in der Referenz (R[r] = R[r+1]): wie viele Durchgänge haben beide Töne,
+    // wie viele nur einen? (Bei Wiederholungen ist die Zuordnung zu r oder r+1 beliebig.)
+    const dupBoth = new Array<number>(N).fill(0);
+    const dupOne = new Array<number>(N).fill(0);
     let others = 0;
     let frags = 0;
     seqs.forEach((q, k) => {
@@ -127,7 +136,18 @@ export function inferStructure(passes: Pass[], prefer: PitchPreference = () => 0
         for (let r = a.rStart; r < a.rEnd; r++) covFrag[r]!++;
       }
       for (let r = a.rStart; r < a.rEnd; r++) cov[r]!++;
+      {
+        const matched = new Set<number>();
+        for (const [qi, ri] of a.path) if (qi >= 0 && ri >= 0 && q[qi] === R[ri]) matched.add(ri);
+        for (let r = Math.max(0, a.rStart); r + 1 < Math.min(N, a.rEnd); r++) {
+          if (R[r] !== R[r + 1]) continue;
+          const n = (matched.has(r) ? 1 : 0) + (matched.has(r + 1) ? 1 : 0);
+          if (n === 2) dupBoth[r]!++;
+          else if (n === 1) dupOne[r]!++;
+        }
+      }
       let lastR = a.rStart - 1;
+      const voted = new Set<number>();
       for (const [qi, ri] of a.path) {
         if (ri >= 0 && qi >= 0) {
           present[ri]!++;
@@ -136,8 +156,13 @@ export function inferStructure(passes: Pass[], prefer: PitchPreference = () => 0
         } else if (ri >= 0) {
           lastR = ri;
         } else if (qi >= 0 && lastR >= a.rStart - 1 && lastR < a.rEnd) {
+          // je Durchgang höchstens eine Stimme pro Lücke und Tonhöhe
           const slot = lastR + 1;
-          ins[slot]!.set(q[qi]!, (ins[slot]!.get(q[qi]!) ?? 0) + 1);
+          const key = slot * 1000 + q[qi]!;
+          if (!voted.has(key)) {
+            voted.add(key);
+            ins[slot]!.set(q[qi]!, (ins[slot]!.get(q[qi]!) ?? 0) + 1);
+          }
         }
       }
     });
@@ -174,6 +199,8 @@ export function inferStructure(passes: Pass[], prefer: PitchPreference = () => 0
       }
       if (r === N) break;
       if (r < lo || r >= hi) continue;
+      // doppelter Ton, den die Mehrheit nur einmal spielt: zweiten weglassen
+      if (r > 0 && R[r - 1] === R[r] && dupOne[r - 1]! > dupBoth[r - 1]! && next[next.length - 1] === R[r]) continue;
       if (present[r]! >= Math.max(1, 0.5 * cov[r]!)) {
         let bestM = R[r]!;
         let bestScore = -Infinity;
@@ -228,8 +255,15 @@ export function inferStructure(passes: Pass[], prefer: PitchPreference = () => 0
       lastFragStart = a.rStart;
     }
     const notes: Array<PNote | null> = new Array(N).fill(null);
-    for (const [qi, ri] of a.path) if (qi >= 0 && ri >= 0) notes[ri] = p.notes[qi]!;
-    renditions.push({ pass: i, notes, rStart: a.rStart, rEnd: a.rEnd, matches: a.matches, full });
+    const qOf = new Array<number>(N).fill(-1);
+    for (const [qi, ri] of a.path) {
+      if (qi >= 0 && ri >= 0) {
+        notes[ri] = p.notes[qi]!;
+        qOf[ri] = qi;
+      }
+    }
+    const cleanNext = qOf.map((qi, r) => qi >= 0 && r + 1 < N && qOf[r + 1] === qi + 1);
+    renditions.push({ pass: i, notes, rStart: a.rStart, rEnd: a.rEnd, matches: a.matches, full, cleanNext });
   });
   passes.forEach((p, i) => {
     if (p.notes.length < 2) ignored.push(i);

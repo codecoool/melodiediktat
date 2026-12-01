@@ -101,6 +101,31 @@ interface Row {
   warnings: string[];
 }
 
+/**
+ * Angaben wie in der App: Anfangston mit Oktave, Taktanzahl, und ob Überbindungen/Pausen
+ * vorkommen (so würde man es bei diesem Diktat einstellen).
+ */
+function settingsFor(truth: Truth): Settings {
+  const mel = truth.melody;
+  const first = mel.notes.find((n) => !n.rest);
+  const bl = (mel.meter[0] * 4) / mel.meter[1];
+  const crosses = mel.notes.some((n) => {
+    if (n.rest) return false;
+    const a = n.start[0] / n.start[1];
+    const e = a + n.dur[0] / n.dur[1];
+    return Math.floor(a / bl + 1e-9) !== Math.floor(e / bl - 1e-9);
+  });
+  const rests = mel.notes.some((n) => n.rest);
+  return {
+    key: truth.settings.key,
+    startNote: truth.settings.startNote ? { ...truth.settings.startNote, octave: first?.spelling?.octave } : null,
+    meter: { num: truth.settings.meter[0], den: truth.settings.meter[1] },
+    pickup: Frac.of(truth.settings.pickup),
+    bars: flag('--auto-bars') ? null : mel.bars,
+    tiesAndRests: crosses || rests,
+  };
+}
+
 const rows: Row[] = [];
 for (const set of sets) {
   const dir = join(dataDir, set);
@@ -116,12 +141,7 @@ for (const set of sets) {
   for (const id of ids) {
     const truth = JSON.parse(readFileSync(join(dir, id + '.json'), 'utf8')) as Truth;
     const { sampleRate, samples } = readWav(join(dir, id + '.wav'));
-    const settings: Settings = {
-      key: truth.settings.key,
-      startNote: truth.settings.startNote,
-      meter: { num: truth.settings.meter[0], den: truth.settings.meter[1] },
-      pickup: Frac.of(truth.settings.pickup),
-    };
+    const settings = settingsFor(truth);
     const t0 = performance.now();
     const res = analyze(samples, sampleRate, settings);
     const ms = performance.now() - t0;

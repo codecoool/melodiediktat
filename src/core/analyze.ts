@@ -8,13 +8,14 @@ import { analyzeOnsets, mergeDoubleOnsets, type NoteCandidate } from './detect/n
 import { normalizeOdf, pickPeaks, superflux } from './detect/onsets';
 import { computeSpectrogram } from './detect/spectrogram';
 import { segmentPasses } from './structure/passes';
+import { applyStartNote } from './structure/startnote';
 import { rescueMissed, rescueRepeats } from './structure/rescue';
 import { inferStructure, mergeAdjacent } from './structure/structure';
 import { Frac } from './fraction';
 import { toAbc } from './music/abc';
 import { keySignature, spellSequence } from './music/spelling';
-import { quantize, UNIT } from './rhythm/quantize';
-import { barLength, NATURAL_PC, type AnalysisResult, type Score, type ScoreNote, type Settings, type Uncertainty } from './types';
+import { DEFAULT_RHYTHM, quantize, UNIT } from './rhythm/quantize';
+import { barLength, type AnalysisResult, type Score, type ScoreNote, type Settings, type Uncertainty } from './types';
 
 export const ANALYSIS_SR = 22050;
 
@@ -70,12 +71,17 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
       }
     }
     for (const r of structure.renditions) {
-      for (const n of passes[r.pass]!.notes) {
-        if (!aligned.has(n.idx) && cands[n.idx]!.kind === 'melody') {
-          cands[n.idx]!.kind = 'noise';
-          removed++;
-        }
-      }
+      const pn = passes[r.pass]!.notes;
+      pn.forEach((n, k) => {
+        const c = cands[n.idx]!;
+        if (aligned.has(n.idx) || c.kind !== 'melody') return;
+        // Kräftig angeschlagene Tonwiederholung behalten: Wiederholungen fehlen in manchen
+        // Durchgängen und damit oft in der ersten Referenz
+        const repeat = (k > 0 && pn[k - 1]!.midi === n.midi) || (k + 1 < pn.length && pn[k + 1]!.midi === n.midi);
+        if (repeat && c.pianoScore >= 0.75) return;
+        c.kind = 'noise';
+        removed++;
+      });
     }
     let next = removed ? segmentPasses(cands) : passes;
     let st2 = removed ? inferStructure(next) : structure;
@@ -98,6 +104,13 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
       structure = inferStructure(passes);
     }
   }
+  // Anfangston ist sicher: Töne davor entfernen, Tonhöhe des ersten Tons festlegen
+  let startInfo: { dropped: number; corrected: boolean } | null = null;
+  if (structure && settings.startNote && structure.ref.length >= 2) {
+    const r = applyStartNote(structure, settings.startNote);
+    structure = r.structure;
+    startInfo = { dropped: r.dropped, corrected: r.corrected };
+  }
   lap('structure');
   progress?.(0.8, 'Rhythmus');
 
@@ -107,7 +120,10 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
   let abc = '';
   let bpm = 0;
   if (structure && structure.ref.length >= 2) {
-    const rh = quantize(structure, barLength(settings.meter), settings.pickup.value);
+    const rh = quantize(structure, barLength(settings.meter), settings.pickup.value, DEFAULT_RHYTHM, {
+      bars: settings.bars ?? null,
+      tiesAndRests: settings.tiesAndRests ?? false,
+    });
     lap('rhythm');
     const spell = spellSequence(structure.ref, settings.key);
     const BL = rh.barUnits;
@@ -139,14 +155,7 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
       warnings.push(`Der Rhythmus wurde für die Notation vereinfacht (interner Fehler: ${String(err)}).`);
     }
     for (const b of rh.uncertainBars) uncertainties.push({ bar: b, message: `Takt ${b}: Rhythmus unsicher` });
-    // Plausibilität der Angaben
-    if (settings.startNote) {
-      const pc = (NATURAL_PC[settings.startNote.letter] + settings.startNote.alter + 12) % 12;
-      if (structure.ref[0]! % 12 !== pc) {
-        const s0 = spell[0]!;
-        warnings.push(`Der erste Ton klingt wie ${germanName(s0.letter, s0.alter)}, angegeben war ${germanName(settings.startNote.letter, settings.startNote.alter)}.`);
-      }
-    }
+    // Plausibilität der Angaben (der Anfangston gilt als sicher und wird nicht angezweifelt)
     const sig = keySignature(settings.key);
     const foreign = spell.filter((s0) => s0.alter !== sig[s0.letter]).length;
     if (spell.length >= 6 && foreign / spell.length > 0.3) {
@@ -165,7 +174,7 @@ export function analyze(samples: Float32Array, sampleRate: number, settings: Set
     poly: c.poly,
   }));
   progress?.(1, 'Fertig');
-  return { score, abc, warnings, uncertainties, debug: { events, candidates: cands, passes, structure, timings, bpm } };
+  return { score, abc, warnings, uncertainties, debug: { events, candidates: cands, passes, structure, timings, bpm, startInfo } };
 }
 
 const GERMAN: Record<string, string> = {

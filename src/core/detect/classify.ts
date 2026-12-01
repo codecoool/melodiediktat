@@ -56,15 +56,17 @@ export function classify(cands: NoteCandidate[], minMidi = 40, maxMidi = 96): vo
   }
   // Geistertöne: Onset während ein vorheriger Ton noch klingt, Tonhöhe = Oberton davon
   // (Oktave, Duodezime, Doppeloktave …), schwacher Anschlag
+  // (auch für schwache Kandidaten, damit die Rettung systematisch verpasster Töne sie nicht
+  // wieder hereinholt)
   const HARM = new Set([12, 19, 24, 28, 31, 36]);
   for (let i = 0; i < cands.length; i++) {
     const c = cands[i]!;
-    if (c.kind !== 'melody') continue;
+    if (c.kind === 'chord') continue;
     for (let j = i - 1; j >= 0 && cands[j]!.t > c.t - 2.5; j--) {
       const p = cands[j]!;
       if (p.kind !== 'melody' || c.t > p.soundEnd) continue;
       if (HARM.has(c.midi - p.midi) && c.attackRise < 18 && c.pianoScore < 0.9) {
-        c.kind = 'noise';
+        if (c.kind === 'melody') c.kind = 'noise';
         c.ghost = true;
         break;
       }
