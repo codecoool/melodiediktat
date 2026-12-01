@@ -55,13 +55,14 @@ Jeder Meilenstein endet mit grünen Tests, Push und aktualisiertem `ENTWICKLUNGS
 - [x] Prüfung in Chrome ohne Bildschirm mit Fake-Mikrofon (Ende-zu-Ende)
 
 ## M8 – Echte Daten
-- [ ] Marlos 8 Testdiktate aus `Testdiktate/` auswerten – **Auftrag: `docs/PROMPT-ECHTE-DIKTATE.md`**
-- [ ] Neues Vorwissen umsetzen (Marlo, 1.12.): genau 4 Takte, 4/4, keine Überbindungen,
-      Pausen sehr selten, Anfangston ist immer richtig (nicht durch die Messung ersetzen)
-- [ ] Rätsel „Töne um +11 Halbtöne nach oben versetzt“ klären (v. a. Anfang/Ende, Test 8 Takt 2)
-- [ ] Zusätzliche Töne durch Geräusche (Stiftklicken) über Wiederholungen + Taktsumme erkennen
-- [ ] Fehler analysieren, verbessern, erneut messen
-- [ ] Test auf dem S21 (Marlo)
+- [x] Marlos 8 Testdiktate ausgewertet (1.12., `docs/ANALYSE-ECHT.md`): 1/8 → 8/8 komplett richtig
+- [x] Vorwissen umgesetzt: genau 4 Takte, keine Überbindungen, Pausen selten, Anfangston fest
+- [x] Rätsel „+11“ geklärt: 3. Teilton (Duodezime = 11 Stufen) durch Lautsprecher-Färbung um 1 kHz
+- [x] Zusatztöne: Doppel-Onsets, Geistertöne, Ansage vor dem Durchgang (über den Anfangston)
+- [x] Test auf dem S21 mit 8 Diktaten (Marlo, 30.11./1.12.)
+- [ ] **Neue echte Diktate** (nicht zum Entwickeln benutzt) als ehrlicher Test, gern auch mit
+      echtem Klavier im Raum
+- [ ] Klassifikator mit echten Daten nachtrainieren, sobald es mehr davon gibt
 
 ## Später / Ideen
 - [ ] Vergleichsmodus: eigene Lösung eingeben, App markiert Fehler
@@ -72,18 +73,20 @@ Jeder Meilenstein endet mit grünen Tests, Push und aktualisiertem `ENTWICKLUNGS
 - [ ] Schwere Bedingungen: verpasste hohe Töne bei Hall, Sprache mitten im Durchgang (Tonwiederholungen/Geistertöne verbessert 29.11.)
 - [ ] Überbindung über den Taktstrich: Ausschnitte beginnen mit neu angeschlagenem Ton → Taktgrenze verrutscht
 - [ ] Stimmung des Klaviers (Cent-Abweichung) global schätzen und bei der Tonhöhe berücksichtigen
-- [ ] Anfangston aktiv nutzen: bei knapper Entscheidung zwischen zwei Tonhöhen
+- [x] Anfangston aktiv nutzen (1.12.: fest, mit Oktave)
+- [ ] Notenbild: Achtel/Sechzehntel innerhalb eines Schlags balken (ABC ohne Leerzeichen)
+- [ ] Bei bekannter Taktanzahl: Tonfolge über die Taktsummen prüfen (zusätzlicher/fehlender Ton)
 - [x] Nur ein Durchgang ohne Ausschnitte: Tempo-Vorwissen gegen Verdopplung (29.11., 95 % der Takte)
 - [ ] Unsicherheiten genauer (Triole vs. Punktierung) und im Notenbild markieren
 - [ ] Echte Testdiktate auswerten (M8)
 
-## Wünsche von Marlo (29.11., noch umzusetzen)
-- [ ] **Anfangston mit Oktave auswählbar**: alle Töne inkl. Vorzeichen (cis/des …) in allen sinnvollen
+## Wünsche von Marlo (29.11.)
+- [x] **Anfangston mit Oktave auswählbar** (umgesetzt 1.12.): alle Töne inkl. Vorzeichen (cis/des …) in allen sinnvollen
       Oktaven. Jede Option eindeutig beschriften, also deutsch und wissenschaftlich, z. B.
       „e'' = e² (E5)“ und „E (E2)“, damit keine Verwechslung möglich ist.
       Die Oktave dann in der Analyse nutzen (Oktavprüfung, Warnung bei Abweichung).
       Der Anfangston bleibt Pflicht (keine Option „nicht angegeben“, so von Marlo entschieden).
       Da immer Violinschlüssel: Auswahl auf den Violinschlüssel-Bereich beschränken (etwa g bis c''').
       Achtung: „E2“ in Marlos Material bedeutet e² = e'' (E5).
-- [ ] **Violinschlüssel als Vorwissen nutzen**: Töne weit unter g (G3) sind fast sicher keine Melodie
+- [x] **Violinschlüssel als Vorwissen nutzen** (1.12.: Anfangston-Auswahl g bis c''', Untertöne nicht unter c): Töne weit unter g (G3) sind fast sicher keine Melodie
       (Sprechstimme, Kadenz-Bass). Den Tonlagen-Filter und die Oktavwahl darauf abstimmen.

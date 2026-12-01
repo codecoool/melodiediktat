@@ -20,9 +20,11 @@ Wie sie es macht, steht in `ARCHITEKTUR.md`.
 | Angabe      | Pflicht?                 | Voreinstellung                   | Hinweis |
 |-------------|--------------------------|----------------------------------|---------|
 | Tonart      | wichtig                  | C-Dur                            | Dur sehr wahrscheinlich, Moll möglich |
-| Anfangston  | Pflicht                  | Grundton der Tonart (C-Dur → C)  | Meist Grundton, aber nicht immer. **Geplant (29.11.):** mit Oktave wählbar, alle Möglichkeiten eindeutig beschriftet (z. B. e'' = e² = E5). |
+| Anfangston  | Pflicht, **mit Oktave**  | keine (nach jedem Diktat neu wählen) | Auswahl g bis c''', eindeutig beschriftet (z. B. „e'' = e² (E5)“). Gilt als sicher (seit 1.12.). |
 | Taktart     | optional                 | 4/4                              | Fast immer 4/4; andere Taktarten müssen trotzdem eingebbar sein. |
 | Auftakt     | optional                 | kein Auftakt                     | Fast immer keiner; eingebbar als Länge (z. B. 1 Viertel). |
+| Takte       | optional                 | 4                                | Seit 1.12.; „automatisch“ möglich. |
+| Überbindungen und Pausen kommen vor | optional | aus                 | Seit 1.12.; aus = kein Ton über den Taktstrich, Pausen nur bei sehr deutlicher Lücke. |
 
 - Die App ist auf **4/4 ohne Auftakt** optimiert.
 - **Neu (Marlo, 1.12., nach 8 echten Probediktaten) – gilt vor allem anderen in diesem Dokument:**

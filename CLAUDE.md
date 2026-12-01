@@ -31,10 +31,16 @@ Code-Bezeichner auf Englisch, Kommentare auf Deutsch.
     prüfen, ob die Dateigrößen stimmen. Frisch kopierte Dateien sind erst nach einigen Sekunden
     lesbar – sonst wird die alte Fassung übertragen (ist am 29.11. passiert).
 - Testdaten erzeugen: `cd tools/synth && python3 make_dataset.py <set> <anzahl> <seed> /home/claude/data/<set>`
-  (Sets und Seeds: synth-leicht 12 1, synth-mittel 16 2, synth-schwer 16 3, synth-holdout 16 99;
+  (Sets und Seeds: synth-leicht 12 1, synth-mittel 16 2, synth-schwer 16 3, synth-holdout 16 99,
+  synth-profil 16 7 = wie Marlos Diktate mit Lautsprecher-Färbung;
   braucht fluidsynth, fluid-soundfont-gm, musescore-general-soundfont-small, espeak-ng, mbrola-de2/-de6).
-- Auswertung: `npm run eval` (leicht/mittel/schwer), `npm run eval -- --holdout`, `--verbose`, `--only <id>`.
-  Holdout nie zum Optimieren benutzen. Diagnose: `tools/eval/features.ts`, `dbg_cands.ts`, `dbg_bound.ts`, `dbg_env.ts`.
+- Echte Diktate: `/home/claude/data/echt/echt-1..8` (WAV + JSON mit abgeschriebener Lösung), erzeugt mit
+  `/home/claude/work/make_truth.py` aus `Testdiktate/` (Lösungen = PDF Nr. 24, 18, 47, 45, 50, 36, 20, 16).
+  Nach einem Neustart neu stagen. Nie ins Repo.
+- Auswertung: `npm run eval` (leicht/mittel/schwer), `npm run eval -- echt synth-profil`, `--holdout`,
+  `--verbose`, `--only <id>`, `--auto-bars` (Taktanzahl nicht vorgeben).
+  Holdout nie zum Optimieren benutzen. Diagnose: `tools/eval/features.ts`, `dbg_cands.ts`, `dbg_bound.ts`, `dbg_env.ts`,
+  `dbg_pitch.ts <set/id> <t…>` (Tonhöhe/Untertonprüfung je Anschlag), `dbg_run.ts <set/id> passes|cands t0 t1`.
 - `*.github.io` ist aus der Shell nicht erreichbar → zum Prüfen der Live-Seite `WebFetch` nutzen.
 - `gh` kann Workflow-Läufe lesen und neu starten (`gh run list/view/rerun`), aber keine Pages-API.
 - Chrome ohne Bildschirm mit Fake-Mikrofon:

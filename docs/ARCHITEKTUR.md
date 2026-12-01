@@ -60,10 +60,14 @@ Aufnahme (PCM, mono)
   - Sprache hat stimmlose Anteile (Rauschen)
 - Erst regelbasiert mit Merkmalen. Falls nötig später ein kleiner Klassifikator.
 
-### 4. Stimmung & Oktave [teilweise: Anfangston-Warnung; Stimmung noch nicht]
-- Globale Stimmung = Median der Cent-Abweichungen aller Klaviertöne.
-- Der Anfangston legt die Oktave fest und prüft die Plausibilität. Passt die Angabe nicht zur
-  Messung, gibt es eine Warnung.
+### 4. Stimmung & Oktave [Anfangston fest (1.12.); Stimmung noch nicht]
+- Globale Stimmung = Median der Cent-Abweichungen aller Klaviertöne (noch offen).
+- **Untertonprüfung** je Anschlag: Liegt die gefundene Tonhöhe f auf einem Oberton (2., 3. oder
+  4. Teilton) eines tieferen Tons, dessen eigene Teiltöne (keine Vielfachen von f) als neu
+  angeschlagene Spitzen im Zuwachs-Spektrum stehen, gilt der tiefere Ton. Nötig, weil Lautsprecher
+  bzw. Raum einzelne Bereiche um 15–30 dB betonen können (Marlos Aufnahmen: um 1 kHz).
+- Der **Anfangston** (mit Oktave) gilt als sicher: Töne davor fallen weg, der erste Ton bekommt
+  die angegebene Tonhöhe.
 
 ### 5. Durchgänge finden [fertig]
 - Grenzen liegen an Stellen mit Stille oder Nicht-Klavier-Ereignissen, die länger dauern als ein
@@ -89,6 +93,11 @@ Aufnahme (PCM, mono)
   ein natürliches Abklingen ist dagegen langsam. Ist die Lücke bis zum nächsten Onset groß genug,
   entsteht eine Pause.
 - Überbindungen über den Taktstrich ergeben sich aus der Quantisierung (Synkopen).
+- **Bei bekannter Taktanzahl** (Standard 4): ein Viterbi über die ganze Melodie, Ende genau am
+  Ende von Takt 4. Ohne die Option „Überbindungen und Pausen“ darf kein Ton über einen
+  Taktstrich reichen, also beginnt jeder Takt mit einem Ton auf der Eins und ergibt genau seine
+  Länge. Anfänge/Enden der Ausschnitte sind weiche Stimmen für Taktgrenzen. Pausen nur bei
+  Lücken ab 1,5 Schlägen. Konsens-Abstände nur aus Tonpaaren ohne eingeschobene Zusatznote.
 
 ### 9. Schreibweise [fertig]
 - Tonart → Vorzeichen. Leitereigene Töne werden nach Tonart geschrieben. Fremde Töne: aufwärts
@@ -131,13 +140,18 @@ Aufnahme speichern / Datei laden / Neu.
 | 28.11.2026 | Auswertung erst nach dem Stoppen | ganze Aufnahme verfügbar, daher genauer (Tempo, Stimmung, Konsens) |
 | 28.11.2026 | Nur ein Handy, keine Übertragung | mit Marlo vereinbart, Fokus auf Üben |
 | 28.11.2026 | Ergebnis erst nach „Auflösen“ | Übungsmodus: erst selbst schreiben, dann vergleichen |
-| 28.11.2026 | Vorwissen als Hinweis statt Zwang | falsche Eingaben dürfen nicht unbemerkt zu falschen Ergebnissen führen |
+| 28.11.2026 | Vorwissen als Hinweis statt Zwang | falsche Eingaben dürfen nicht unbemerkt zu falschen Ergebnissen führen (für den Anfangston am 1.12. geändert, s. u.) |
 | 28.11.2026 | Mikrofon ohne Echo-/Rauschunterdrückung und automatische Verstärkung | diese Sprachfilter verfälschen Klaviertöne |
 | 28.11.2026 | Eigener DSP-Detektor statt Basic Pitch | Basic Pitch: 1,1 s Rechenzeit pro s Audio in Node, Geistertöne, TF.js 3.x; DSP: 0,4–1 s pro **Minute**, Merkmale direkt verfügbar |
 | 28.11.2026 | Klavier/Stimme per logistischer Regression (9 Merkmale) | Handregeln trennten Sprache schlecht; Gewichte auf synthetischen Daten, Holdout geprüft |
 | 28.11.2026 | Durchgänge erst grob trennen, dann über die Struktur zusammenfügen | lange Töne/Pausen und Sprache machen feste Schwellen unzuverlässig |
 | 28.11.2026 | Referenz = Durchgang, in den die anderen am besten passen; Konsens per Mehrheit | einzelne Erkennungsfehler werden durch 4–5 Wiederholungen je Takt ausgeglichen |
 | 28.11.2026 | Rettung schwacher Kandidaten nur bei Übereinstimmung über ≥ 2 Durchgänge | Sprache wiederholt sich nicht an derselben Stelle, verpasste Töne schon |
+| 01.12.2026 | Anfangston ist ein hartes Faktum (mit Oktave, Pflicht, nach jedem Diktat neu) | Marlo: „immer korrekt“; die Warnung + gemessener Ton war in den Tests oft falsch. Ersetzt „Vorwissen als Hinweis“ für den Anfangston |
+| 01.12.2026 | Feste Taktanzahl (Standard 4) und „keine Überbindungen“ als Standard, abschaltbar | Marlos Diktate: immer 4/4, 4 Takte, keine Überbindungen; jeder Takt = 4 Viertel klärt z. B. Triole vs. Punktierung |
+| 01.12.2026 | Untertonprüfung statt Änderung der Salienz-Gewichte | gezielt gegen Oberton-Fehler, Merkmale des Klassifikators bleiben unverändert |
+| 01.12.2026 | Doppel-Onsets nur bei Oberton-Tonhöhe oder deutlich schwächerem zweiten Onset zusammenfassen | pauschales Zusammenfassen < 80 ms ließ Sprache öfter als Klavier durchgehen |
+| 01.12.2026 | Neues Testset synth-profil, Klassifikator nicht nachtrainiert | Bedingungen wie bei Marlo nachbilden; mit nur 8 echten Diktaten droht Überanpassung |
 | 28.11.2026 | Taktgrenzen aus Ausschnitt-Grenzen + Zeitabgleich (Taktdauer D, Vielfache) | einzelne verpasste Ausschnitte würden sonst Takte verschlucken |
 | 28.11.2026 | Rhythmus: Viterbi über absolute Position (Raster 1/12 Viertel) × Tempo, Taktgrenzen als harte Nebenbedingung | löst Verdopplungs-/Halbierungsfehler und Triolen/Punktierung gemeinsam |
 | 28.11.2026 | ABC: Vorzeichen auch bei Wiederholung im Takt setzen, Überbindungen über Taktstriche mit erneutem Vorzeichen | eindeutig für jeden ABC-Leser |
