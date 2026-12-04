@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-/** Liest eine PCM-WAV-Datei (16/24/32 Bit oder Float) als Mono-Float32. */
+/** Liest eine PCM-WAV-Datei (16/24/32 Bit oder Float, auch WAVE_FORMAT_EXTENSIBLE) als Mono-Float32. */
 export function readWav(path: string): { sampleRate: number; samples: Float32Array } {
   const b = readFileSync(path);
   let p = 12;
@@ -10,7 +10,10 @@ export function readWav(path: string): { sampleRate: number; samples: Float32Arr
     const id = b.toString('ascii', p, p + 4);
     const size = b.readUInt32LE(p + 4);
     if (id === 'fmt ') {
-      fmt = { tag: b.readUInt16LE(p + 8), ch: b.readUInt16LE(p + 10), sr: b.readUInt32LE(p + 12), bits: b.readUInt16LE(p + 22) };
+      let tag = b.readUInt16LE(p + 8);
+      // WAVE_FORMAT_EXTENSIBLE (z. B. Float-WAV von ffmpeg): eigentlicher Typ steht am Anfang des SubFormat-GUID
+      if (tag === 0xfffe && size >= 40) tag = b.readUInt16LE(p + 8 + 24);
+      fmt = { tag, ch: b.readUInt16LE(p + 10), sr: b.readUInt32LE(p + 12), bits: b.readUInt16LE(p + 22) };
     } else if (id === 'data') {
       data = b.subarray(p + 8, p + 8 + size);
     }
