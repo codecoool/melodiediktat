@@ -117,6 +117,24 @@ Einstellungen → Aufnahme (Wake Lock, Pegel, Zeit) → Auswertung (Web Worker, 
 „Fertig“ → **Auflösen** (ABC, Notenbild und Abspielen mit abcjs, Unsicherheiten) →
 Aufnahme speichern / Datei laden / Neu.
 
+### Datei vorbereiten: Anhören und Zuschneiden [Plan, 4.12.]
+
+Auftrag: `docs/PROMPT-COMPUTER.md`. Für Dateien (nicht für Mikrofon-Aufnahmen):
+
+```
+Datei wählen / hineinziehen ─→ dekodieren (decodeAudioData, Mono, 22050 Hz)
+  └─ „Datei vorbereiten“: Angaben · Wellenform · Abspielen · Griffe Anfang/Ende
+       └─ „Analysieren“: nur Samples [Anfang, Ende) → Web Worker → analyze() (unverändert)
+            └─ wie bisher: „Fertig“ → „Auflösen“
+```
+
+- **Kern unverändert.** Zuschneiden ist reine App-Logik (`src/audio/trim.ts`, testbar ohne DOM).
+  Ob die Schnittkanten eine Vorbehandlung brauchen, wird mit `npm run eval -- … --trim` gemessen.
+- **Was man hört, wird ausgewertet:** Abspielen über Web Audio aus demselben dekodierten Puffer,
+  kein zweites `<audio>`-Element mit eigenem Dekoder.
+- Wellenform: Minimum/Maximum je Bildpunkt einmal berechnen, auf einem Canvas zeichnen.
+- Breite Bildschirme (ab ca. 900 px) bekommen ein eigenes Layout; das Handy-Layout bleibt.
+
 ## Test-Infrastruktur [fertig]
 
 - **Synthetische Diktate**: Zufallsmelodien nach den Regeln aus `ANFORDERUNGEN.md` →
@@ -156,3 +174,6 @@ Aufnahme speichern / Datei laden / Neu.
 | 28.11.2026 | Rhythmus: Viterbi über absolute Position (Raster 1/12 Viertel) × Tempo, Taktgrenzen als harte Nebenbedingung | löst Verdopplungs-/Halbierungsfehler und Triolen/Punktierung gemeinsam |
 | 28.11.2026 | ABC: Vorzeichen auch bei Wiederholung im Takt setzen, Überbindungen über Taktstriche mit erneutem Vorzeichen | eindeutig für jeden ABC-Leser |
 | 28.11.2026 | Abspielen mit eigenem Klang statt abcjs-Synth | abcjs lädt Klänge aus dem Netz; eigener Klang funktioniert offline |
+| 04.12.2026 | Zuschneiden in der App-Schicht, Analysekern unverändert | Marlos Vorgabe: der Algorithmus ist gut; die Analyse bekommt einfach nur den gewählten Ausschnitt |
+| 04.12.2026 | Datei-Wiedergabe über Web Audio aus dem dekodierten Puffer, nicht über `<audio>` | Zeitleiste und analysierte Samples stammen aus demselben Dekoder; bei AAC könnten zwei Dekoder um einige 10 ms versetzt sein |
+| 04.12.2026 | Neuer Ablauf nur für Dateien; Mikrofon-Aufnahme wertet weiter sofort aus | Marlos Entscheidung (4.12.) |
