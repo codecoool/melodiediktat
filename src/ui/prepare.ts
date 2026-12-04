@@ -115,11 +115,20 @@ export class PrepareScreen {
     return { samples: cutSamples(this.rec.samples, this.rec.sampleRate, this.sel), sampleRate: this.rec.sampleRate };
   }
 
-  /** Bildschirm sichtbar (Tastenkürzel an) oder verlassen (Wiedergabe anhalten). */
+  /**
+   * Bildschirm sichtbar (Tastenkürzel an) oder verlassen: Wiedergabe anhalten und den Puffer für
+   * Web Audio freigeben (bei langen Dateien Speicher für die Auswertung; wird beim nächsten
+   * Abspielen neu angelegt).
+   */
   setActive(on: boolean): void {
     this.active = on;
-    if (!on) this.player?.pause();
-    else this.resize();
+    if (on) {
+      this.resize();
+      return;
+    }
+    this.player?.pause();
+    this.player?.dispose();
+    this.updateTransport();
   }
 
   private get duration(): number {

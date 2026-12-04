@@ -82,7 +82,7 @@ export class FilePlayer {
     else this.offset = pos;
   }
 
-  /** Gibt Audio-Ressourcen frei. */
+  /** Gibt Audio-Ressourcen frei (danach kann wieder abgespielt werden, der Puffer entsteht neu). */
   dispose(): void {
     this.halt();
     this.buffer = null;

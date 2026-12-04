@@ -1,10 +1,9 @@
 /** Zeitangaben für die Oberfläche: „m:ss,s“ (deutsches Komma), ab einer Stunde „h:mm:ss,s“. */
 
-/** Formatiert Sekunden, z. B. 65.34 → „1:05,3“ (Zehntel abgeschnitten, nicht gerundet). */
+/** Formatiert Sekunden, z. B. 65.34 → „1:05,3“ (auf Zehntel gerundet; 29.99995 → „0:30,0“). */
 export function formatTime(sec: number, decimals = 1): string {
   const scale = 10 ** decimals;
-  // kleine Zugabe gegen Rundungsfehler (0.3 * 10 = 2.9999…)
-  const units = Math.floor(Math.max(0, sec) * scale + 1e-6);
+  const units = Math.round(Math.max(0, sec) * scale);
   const whole = Math.floor(units / scale);
   const frac = units % scale;
   const h = Math.floor(whole / 3600);
