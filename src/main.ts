@@ -7,7 +7,7 @@ import { play, stop as stopPlayback, type PlayNote } from './audio/playback';
 import { decodeFile, Recorder, type Recording } from './audio/recorder';
 import { decodeErrorMessage, looksLikeAudio, sniffAudio } from './audio/sniff';
 import { encodeWav } from './audio/wav';
-import { fillSettings, loadStored, store, toSettings, type StoredSettings } from './ui/settings';
+import { fillSettings, labelStartOptions, loadStored, store, toSettings, type StoredSettings } from './ui/settings';
 import { mountMicTest } from './ui/mictest';
 import { PrepareScreen } from './ui/prepare';
 import type { WorkerRequest, WorkerResponse } from './worker';
@@ -54,6 +54,9 @@ if (stored) {
   barsSel.value = stored.bars;
   tiesBox.checked = stored.ties;
 }
+// Namen der Anfangstöne passend zur Tonart (fis² in D-Dur, ges² in Es-Dur)
+labelStartOptions(startSel, keySel.value);
+keySel.addEventListener('change', () => labelStartOptions(startSel, keySel.value));
 const currentStored = (): StoredSettings => ({
   key: keySel.value,
   start: startSel.value,
@@ -70,7 +73,7 @@ function resetStart(): void {
   store(currentStored());
 }
 keySel.addEventListener('change', resetStart);
-const MISSING_START = 'Bitte zuerst den Anfangston mit Oktave wählen (z. B. e\' = e¹ (E4)).';
+const MISSING_START = 'Bitte zuerst den Anfangston wählen (mit Oktave, z. B. e¹).';
 /** Prüft die Pflichtangaben; gibt eine Meldung zurück oder null. */
 function missingSettings(): string | null {
   return startSel.value === '' ? MISSING_START : null;

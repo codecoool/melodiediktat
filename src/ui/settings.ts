@@ -23,7 +23,7 @@ export const KEY_OPTIONS: KeyOption[] = [
   ...MINOR.map(([n, l, a]) => ({ id: `${l}${a}m`, label: `${n}-Moll`, key: { tonic: l, alter: a, mode: 'minor' as const } })),
 ];
 
-// ---------- Anfangston mit Oktave (Violinschlüssel: g bis c''') ----------
+// ---------- Anfangston mit Oktave (Violinschlüssel: g bis c³) ----------
 
 /** Tonnamen je Halbton: [deutsch, Buchstabe, Vorzeichen] – bei schwarzen Tasten Kreuz- und b-Name. */
 const PC_NAMES: Array<Array<[string, Letter, number]>> = [
@@ -40,44 +40,65 @@ const PC_NAMES: Array<Array<[string, Letter, number]>> = [
   [['ais', 'A', 1], ['b', 'B', -1]],
   [['h', 'B', 0]],
 ];
-const SCI: Record<string, string> = { C: 'C', D: 'D', E: 'E', F: 'F', G: 'G', A: 'A', B: 'B' };
-const SUP = ['⁰', '¹', '²', '³', '⁴'];
+const LETTERS: Letter[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+/** Oktave hochgestellt: kleine Oktave ohne Ziffer, dann ¹ (eingestrichen), ² und ³. */
+const SUP = ['', '¹', '²', '³'];
 export const START_MIN = 55; // g (G3)
-export const START_MAX = 84; // c''' (C6)
+export const START_MAX = 84; // c³ (C6)
 
 function octaveOf(midi: number): number {
   return Math.floor(midi / 12) - 1;
 }
 
-/** „e'' = e² (E5)“ bzw. „fis'' / ges'' = fis² / ges² (F♯5 / G♭5)“, kleine Oktave ohne Striche. */
-export function startLabel(midi: number): string {
+/** Gehört der Ton zur Tonart? In Moll zählen auch die erhöhte 6. und 7. Stufe (z. B. cis und dis in e-Moll). */
+function inKey(letter: Letter, alter: number, key: Key): boolean {
+  const sig = keySignature(key);
+  if (sig[letter] === alter) return true;
+  if (key.mode !== 'minor') return false;
+  const degree = (LETTERS.indexOf(letter) - LETTERS.indexOf(key.tonic) + 7) % 7;
+  return (degree === 5 || degree === 6) && alter === sig[letter] + 1;
+}
+
+/**
+ * Namen eines Halbtons in der Tonart, der verwendete zuerst: Töne der Tonart haben genau einen
+ * Namen (fis in D-Dur, es in Es-Dur), andere beide (Kreuz- oder b-Name zuerst, je nach Tonart).
+ */
+function namesIn(midi: number, key: Key): Array<[string, Letter, number]> {
+  const all = PC_NAMES[((midi % 12) + 12) % 12]!;
+  const own = all.find(([, l, a]) => inKey(l, a, key));
+  if (own) return [own];
+  const flats = Object.values(keySignature(key)).some((a) => a < 0);
+  return flats ? [...all].reverse() : all;
+}
+
+/** Beschriftung nur in einer Schreibweise: „e¹“, „fis²“, „c³“, kleine Oktave „g“; Nicht-Leitertöne „dis¹ / es¹“. */
+export function startLabel(midi: number, key: Key): string {
   const oct = octaveOf(midi);
-  const names = PC_NAMES[((midi % 12) + 12) % 12]!;
-  const primes = oct >= 4 ? "'".repeat(oct - 3) : '';
-  const german = names.map(([n]) => n + primes).join(' / ');
-  const sup = oct >= 4 ? names.map(([n]) => n + SUP[oct - 3]).join(' / ') : '';
-  const sci = names.map(([, l, a]) => SCI[l] + (a > 0 ? '♯' : a < 0 ? '♭' : '') + oct).join(' / ');
-  return sup ? `${german} = ${sup} (${sci})` : `${german} (${sci})`;
+  return namesIn(midi, key)
+    .map(([n]) => n + (SUP[oct - 3] ?? ''))
+    .join(' / ');
 }
 
 const GROUPS: Array<[string, number, number]> = [
-  ['kleine Oktave (g – h)', 55, 59],
-  ["eingestrichene Oktave (c' – h')", 60, 71],
-  ["zweigestrichene Oktave (c'' – h'')", 72, 83],
-  ["dreigestrichene Oktave (c''')", 84, 84],
+  ['kleine Oktave: g – h', 55, 59],
+  ['eingestrichene Oktave: c¹ – h¹', 60, 71],
+  ['zweigestrichene Oktave: c² – h²', 72, 83],
+  ['dreigestrichene Oktave: c³', 84, 84],
 ];
 
-/** Schreibweise des Anfangstons passend zur Tonart (Kreuz- oder b-Tonart). */
+/** Schreibweise des Anfangstons in der Tonart (dieselbe wie in der Auswahlliste). */
 export function startNoteFor(midi: number, key: Key): StartNote {
-  const names = PC_NAMES[((midi % 12) + 12) % 12]!;
-  let pick = names[0]!;
-  if (names.length > 1) {
-    const flats = Object.values(keySignature(key)).some((a) => a < 0);
-    pick = flats ? names[1]! : names[0]!;
-  }
-  const [, letter, alter] = pick;
+  const [, letter, alter] = namesIn(midi, key)[0]!;
   // Oktave des notierten Buchstabens (bei Ces/His wäre sie verschoben, kommt hier nicht vor)
   return { letter, alter, octave: octaveOf(midi) };
+}
+
+const keyById = (id: string): Key => (KEY_OPTIONS.find((o) => o.id === id) ?? KEY_OPTIONS[0]!).key;
+
+/** Beschriftet die Anfangstöne passend zur gewählten Tonart. */
+export function labelStartOptions(startSel: HTMLSelectElement, keyId: string): void {
+  const key = keyById(keyId);
+  for (const o of startSel.options) if (o.value !== '') o.text = startLabel(Number(o.value), key);
 }
 
 export function fillSettings(keySel: HTMLSelectElement, startSel: HTMLSelectElement): void {
@@ -90,15 +111,16 @@ export function fillSettings(keySel: HTMLSelectElement, startSel: HTMLSelectElem
     (k.key.mode === 'major' ? g1 : g2).append(o);
   }
   keySel.append(g1, g2);
-  const ph = new Option('– bitte mit Oktave wählen –', '');
+  const ph = new Option('– bitte wählen –', '');
   ph.disabled = true;
   startSel.append(ph);
   for (const [label, lo, hi] of GROUPS) {
     const g = document.createElement('optgroup');
     g.label = label;
-    for (let m = lo; m <= hi; m++) g.append(new Option(startLabel(m), String(m)));
+    for (let m = lo; m <= hi; m++) g.append(new Option('', String(m)));
     startSel.append(g);
   }
+  labelStartOptions(startSel, keySel.value);
   startSel.value = '';
 }
 
@@ -141,14 +163,14 @@ export function store(s: StoredSettings): void {
 }
 
 export function toSettings(s: StoredSettings): Settings {
-  const k = KEY_OPTIONS.find((o) => o.id === s.key) ?? KEY_OPTIONS[0]!;
+  const key = keyById(s.key);
   const midi = Number(s.start);
-  const start = s.start !== '' && Number.isFinite(midi) ? startNoteFor(midi, k.key) : null;
+  const start = s.start !== '' && Number.isFinite(midi) ? startNoteFor(midi, key) : null;
   const [num, den] = s.meter.split('/').map(Number) as [number, number];
   const [pn, pd] = s.pickup.split('/').map(Number) as [number, number];
   const bars = s.bars === 'auto' ? null : Number(s.bars) || 4;
   return {
-    key: k.key,
+    key,
     startNote: start,
     meter: { num, den },
     pickup: new Frac(pn, pd),
