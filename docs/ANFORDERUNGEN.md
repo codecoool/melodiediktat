@@ -22,7 +22,7 @@ im Chat. Hier steht, **was** die App können muss. Wie sie es macht, steht in `A
 | Angabe      | Pflicht?                 | Voreinstellung                   | Hinweis |
 |-------------|--------------------------|----------------------------------|---------|
 | Tonart      | wichtig                  | C-Dur                            | Dur sehr wahrscheinlich, Moll möglich |
-| Anfangston  | Pflicht, **mit Oktave**  | keine (nach jedem Diktat neu wählen) | Auswahl g bis c''', eindeutig beschriftet (z. B. „e'' = e² (E5)“). Gilt als sicher (seit 1.12.). |
+| Anfangston  | Pflicht, **mit Oktave**  | keine (nach jedem Diktat neu wählen) | Auswahl g bis c³, **nur hochgestellte Schreibweise** (z. B. „e¹“, „fis²“, kleine Oktave „g“), nach Oktaven gruppiert, Namen passend zur Tonart (Marlo 4.12.). Gilt als sicher (seit 1.12.). |
 | Taktart     | optional                 | 4/4                              | Fast immer 4/4; andere Taktarten müssen trotzdem eingebbar sein. |
 | Auftakt     | optional                 | kein Auftakt                     | Fast immer keiner; eingebbar als Länge (z. B. 1 Viertel). |
 | Takte       | optional                 | 4                                | Seit 1.12.; „automatisch“ möglich. |

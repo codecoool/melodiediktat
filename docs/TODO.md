@@ -72,6 +72,7 @@ Jeder Meilenstein endet mit grünen Tests, Push und aktualisiertem `ENTWICKLUNGS
 - [x] Bildschirm „Datei vorbereiten“: Wellenform, Abspielen, Griffe, Zeitfelder, Tastatur, Angaben (4.12.)
 - [x] Computer-Layout, Drag & Drop, Hover/Fokus, geräteneutrale Texte, Manifest `orientation: any` (4.12.)
 - [x] Ende-zu-Ende-Tests `tools/e2e/` (3 Bildschirmgrößen, Fake-Mikrofon), Speicher bei 10/30 min gemessen (4.12.)
+- [x] Anfangston-Liste: nur hochgestellte Namen (e¹, fis²), passend zur Tonart, nach Oktaven gruppiert (4.12.)
 - [ ] **Marlo testet am Windows-PC** (Chrome) mit einer echten M4A-Datei und auf dem S21
 - [ ] Rückmeldung zur Bedienung einarbeiten (z. B. Zoom in der Wellenform, Knopf „Ausschnitt ändern“
       nach dem Auflösen – nur falls gewünscht)

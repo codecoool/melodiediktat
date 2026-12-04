@@ -23,7 +23,8 @@ künstliche Diktate wie Marlos (`synth-profil`) 75 % komplett richtig, Holdout 6
 
 ## Fertig
 
-- **App:** Angaben (Tonart, Anfangston mit Oktave als Pflicht, Taktart, Auftakt, Takte, Option
+- **App:** Angaben (Tonart, Anfangston mit Oktave als Pflicht – Liste nur mit „e¹“, „fis²“ usw.,
+  passend zur Tonart –, Taktart, Auftakt, Takte, Option
   „Überbindungen und Pausen kommen vor“; werden gespeichert, Anfangston nach jedem Diktat neu), Aufnahme über
   AudioWorklet mit 22050 Hz und Wake Lock, Auswertung im Web Worker mit Fortschritt,
   „Fertig“-Bildschirm, Auflösen mit ABC (Kopieren), Notenbild (abcjs), Abspielen,
@@ -107,3 +108,4 @@ künstliche Diktate wie Marlos (`synth-profil`) 75 % komplett richtig, Holdout 6
 | 30.11.2026 | Fix: Absturz „ungültiger Bruch 13.5/6“ (punktierte Achtel neben Triole im ABC-Schreiber), Sicherheitsnetz, Aufnahme bei Fehler speicherbar (Version ada842d) |
 | 01.12.2026 | Echte Diktate ausgewertet: Untertonprüfung, Doppel-Onsets, 4 Takte ohne Überbindungen, Anfangston mit Oktave fest, Tonwiederholungen, Set synth-profil; echt 1/8 → 8/8 |
 | 04.12.2026 | Computer + M4A + „Datei vorbereiten“ (Anhören, Anfang/Ende, nur Ausschnitt auswerten), Schnitt aufs Analyse-Raster, `eval --trim`, AAC-Testmengen, Ende-zu-Ende-Tests; Kern unverändert |
+| 04.12.2026 | Anfangston-Liste übersichtlich: nur „e¹“, „fis²“ usw., Namen passend zur Tonart (Moll mit erhöhter 6./7. Stufe), nach Oktaven gruppiert |
