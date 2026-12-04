@@ -117,7 +117,7 @@ Einstellungen → Aufnahme (Wake Lock, Pegel, Zeit) → Auswertung (Web Worker, 
 „Fertig“ → **Auflösen** (ABC, Notenbild und Abspielen mit abcjs, Unsicherheiten) →
 Aufnahme speichern / Datei laden / Neu.
 
-### Datei vorbereiten: Anhören und Zuschneiden [Plan, 4.12.]
+### Datei vorbereiten: Anhören und Zuschneiden [fertig, 4.12.]
 
 Auftrag: `docs/PROMPT-COMPUTER.md`. Für Dateien (nicht für Mikrofon-Aufnahmen):
 
@@ -129,11 +129,18 @@ Datei wählen / hineinziehen ─→ dekodieren (decodeAudioData, Mono, 22050 Hz)
 ```
 
 - **Kern unverändert.** Zuschneiden ist reine App-Logik (`src/audio/trim.ts`, testbar ohne DOM).
-  Ob die Schnittkanten eine Vorbehandlung brauchen, wird mit `npm run eval -- … --trim` gemessen.
-- **Was man hört, wird ausgewertet:** Abspielen über Web Audio aus demselben dekodierten Puffer,
-  kein zweites `<audio>`-Element mit eigenem Dekoder.
-- Wellenform: Minimum/Maximum je Bildpunkt einmal berechnen, auf einem Canvas zeichnen.
-- Breite Bildschirme (ab ca. 900 px) bekommen ein eigenes Layout; das Handy-Layout bleibt.
+  Gemessen mit `npm run eval -- echt --trim`: ein harter Schnitt genügt, aber der **Anfang wird auf das
+  Analyse-Raster aufgerundet** (Vielfaches von 256 Samples bei 22050 Hz, höchstens 11,6 ms später als
+  gewählt). Dann sieht die Analyse im Ausschnitt dieselben Frames wie in der ganzen Datei.
+- **Was man hört, wird ausgewertet:** Abspielen über Web Audio (`src/audio/player.ts`) aus denselben
+  dekodierten Samples (Mono, 22050 Hz), kein zweites `<audio>`-Element mit eigenem Dekoder. Der Puffer
+  fürs Abspielen entsteht beim ersten Abspielen und wird beim Analysieren freigegeben.
+- Wellenform (`src/audio/waveform.ts`): Minimum/Maximum je 256 Samples einmal berechnen, je Breite zu
+  Spalten zusammenfassen, auf einem Canvas zeichnen (Zwischenebene + Abspielkopf je Frame).
+- Bedienung (`src/ui/prepare.ts`): Griffe sind DOM-Elemente über dem Canvas (Pointer Events, `role=slider`,
+  Pfeiltasten), Zeitfelder `m:ss,s`, Tastenkürzel nur auf diesem Bildschirm und nicht beim Tippen.
+- Die Angaben gibt es nur einmal: Das Formular wird zwischen Start- und Vorbereiten-Bildschirm verschoben.
+- Breite Bildschirme (ab 900 px) bekommen ein eigenes Layout; das Handy-Layout bleibt.
 
 ## Test-Infrastruktur [fertig]
 
@@ -177,3 +184,6 @@ Datei wählen / hineinziehen ─→ dekodieren (decodeAudioData, Mono, 22050 Hz)
 | 04.12.2026 | Zuschneiden in der App-Schicht, Analysekern unverändert | Marlos Vorgabe: der Algorithmus ist gut; die Analyse bekommt einfach nur den gewählten Ausschnitt |
 | 04.12.2026 | Datei-Wiedergabe über Web Audio aus dem dekodierten Puffer, nicht über `<audio>` | Zeitleiste und analysierte Samples stammen aus demselben Dekoder; bei AAC könnten zwei Dekoder um einige 10 ms versetzt sein |
 | 04.12.2026 | Neuer Ablauf nur für Dateien; Mikrofon-Aufnahme wertet weiter sofort aus | Marlos Entscheidung (4.12.) |
+| 04.12.2026 | Schnitt-Anfang aufs Analyse-Raster aufrunden statt Ein-/Ausblenden oder Stille | echt zugeschnitten 7/8 → 8/8 (a, b, c); Ein-/Ausblenden änderte nichts, Stille verschlechterte; Ursache ist die Raster-Empfindlichkeit des Kerns (Test 3) |
+| 04.12.2026 | Abspielen mit 22050 Hz Mono statt einer zweiten Fassung in voller Qualität | zum Finden von Anfang und Ende reicht 11 kHz Bandbreite; spart bei 30 min ≈ 0,5 GB und garantiert dieselben Samples |
+| 04.12.2026 | Kein eigener M4A-Dekoder (WebCodecs/Demuxer) | Chrome dekodiert alle üblichen AAC-Varianten; nur ALAC nicht, dafür eine klare Meldung |

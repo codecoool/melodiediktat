@@ -1,7 +1,7 @@
 # Anforderungen – Melodiediktat-App
 
-Stand: 28.11.2026. Quelle: Absprachen mit Marlo im Chat. Hier steht, **was** die App können muss.
-Wie sie es macht, steht in `ARCHITEKTUR.md`.
+Stand: 28.11.2026, ergänzt 4.12.2026 (Computer, M4A, Datei vorbereiten). Quelle: Absprachen mit Marlo
+im Chat. Hier steht, **was** die App können muss. Wie sie es macht, steht in `ARCHITEKTUR.md`.
 
 ## 1. Zweck und Rahmen
 
@@ -9,8 +9,10 @@ Wie sie es macht, steht in `ARCHITEKTUR.md`.
   wertet nach dem Stoppen aus und gibt die Melodie als **ABC-Notation** aus.
 - Man schreibt erst selbst auf Papier mit. Das Ergebnis der App erscheint erst nach
   Tippen auf **„Auflösen“**, damit man vergleichen kann.
-- **Nur ein Handy** (Galaxy S21, Chrome). Keine Übertragung an andere Geräte, keine
+- **Nur ein Gerät** (Handy oder Computer), keine Übertragung zwischen Geräten, keine
   Netzwerkfunktionen zum Verschicken von Ergebnissen. Diese Grenze ist mit Marlo vereinbart.
+- Zielgeräte (seit 4.12.): **Galaxy S21 mit Chrome** und **Windows-PC mit Chrome**. Beide müssen
+  einwandfrei laufen; am PC wird vor allem mit Audiodateien gearbeitet.
 - Web-App (PWA) auf GitHub Pages: https://codecoool.github.io/melodiediktat/
 - Ziel: so zuverlässig wie möglich. Tonhöhen sollen praktisch immer stimmen, der Rhythmus so gut,
   wie es das Spiel hergibt. Unsicherheiten zeigt die App offen an.
@@ -92,12 +94,31 @@ herausfiltern.
    - Hinweise auf Unsicherheiten, z. B. „Takt 3: Triole oder Punktierung?“
    - Warnungen, wenn die Angaben nicht zur Messung passen
 6. **Aufnahme speichern** (Audiodatei herunterladen), z. B. für Testdaten
-7. **Audiodatei laden**, um eine vorhandene Aufnahme auszuwerten
+7. **Audiodatei laden** (Knopf oder am PC per Drag & Drop), um eine vorhandene Aufnahme auszuwerten.
+   Formate: alles, was Chrome dekodiert, insbesondere **M4A mit AAC** (MPEG-4 Audio), MP3, WAV, OGG.
+   Nicht lesbare Dateien (z. B. M4A mit Apple Lossless) ergeben eine verständliche Meldung mit
+   Dateityp und dem Vorschlag, in WAV oder MP3 umzuwandeln.
 8. Neues Diktat
+
+### 5a. Datei vorbereiten (seit 4.12., nur für Dateien)
+
+Nach dem Laden einer Datei, **vor** der Auswertung:
+
+- **Angaben** wie oben (dieselben Felder und Voreinstellungen; Anfangston Pflicht, geprüft beim Analysieren)
+- **Abspielen** mit Play/Pause, **Zeitleiste** (Wellenform) zum Klicken und Ziehen, Vor-/Zurückspulen,
+  aktuelle Zeit und Gesamtlänge
+- **Zwei Zeitpunkte: Anfang und Ende** des relevanten Teils (Griffe auf der Zeitleiste, Zeitfelder,
+  Feinschritte, „Anfang hier“/„Ende hier“), „Ausschnitt abspielen“
+- **Analysieren**: ausgewertet wird **nur** der Ausschnitt zwischen Anfang und Ende; alles davor und
+  danach wird abgeschnitten. Der Analysealgorithmus bleibt derselbe und nutzt die Angaben wie bisher.
+- Danach unverändert: Auswertung → „Fertig“ → „Auflösen“. „Aufnahme speichern“ speichert hier den
+  ausgewerteten Ausschnitt.
+- Mikrofon-Aufnahmen werden weiterhin sofort nach „Stopp“ ausgewertet (kein Zuschneiden, Marlo 4.12.).
 
 ## 6. Sonstiges
 
-- Aufnahmen bleiben auf dem Handy. Es wird nichts hochgeladen.
+- Aufnahmen und Dateien bleiben auf dem Gerät. Es wird nichts hochgeladen.
 - Ausgabe: gültiges ABC 2.1 mit Kopf (`X:`, `M:`, `L:`, `K:`), Taktstrichen und gegebenenfalls Auftakt.
 - Oberfläche auf Deutsch.
-- Muss auf dem S21 (aktueller Chrome) flüssig laufen. Das S8 spielt keine Rolle mehr.
+- Muss auf dem S21 (aktueller Chrome) und am Windows-PC (aktueller Chrome) flüssig laufen, am PC
+  mit Maus und Tastatur, auf dem Handy mit dem Finger. Das S8 spielt keine Rolle mehr.

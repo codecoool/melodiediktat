@@ -3,6 +3,10 @@
 Wird nach jeder relevanten Änderung am Analysekern mit `npm run eval` ergänzt (neueste oben).
 So sieht man, ob eine Änderung wirklich etwas verbessert hat.
 
+Am 4.12. konnten die künstlichen Mengen nicht neu erzeugt werden (fluidsynth, espeak-ng und zwei
+SoundFonts fehlten in der Umgebung, keine Installation möglich). Da der Kern unverändert ist, gelten
+deren Zahlen vom 1.12. weiter; gemessen wurde an den echten Diktaten.
+
 ## Kennzahlen
 
 | Kennzahl | Bedeutung |
@@ -23,6 +27,8 @@ So sieht man, ob eine Änderung wirklich etwas verbessert hat.
 | synth-schwer | + Moll, fremde Vorzeichen, Triolen, Synkopen, Summen, Hall, Rauschen, Wiederholungen |
 | synth-profil | wie Marlos Probediktate: 4/4, 4 Takte, ohne Pausen/Überbindungen, Dur/harm. Moll, Reihenfolge T1–4, 1, 1, 1–2, 2, 2–3, 3, 3–4, 4, 4, T1–4, meist kleiner Lautsprecher (Resonanz um 1 kHz), Pegel ±11 dB, Ansagen, Stift/Stuhl-Geräusche auch während der Durchgänge (seit 1.12.) |
 | echt         | Marlos 8 Probediktate aus `Testdiktate/` (Lösungen aus dem PDF abgeschrieben, nicht im Repo) |
+| echt-aac128  | dieselben 8 als M4A (AAC 128 kbit/s, 48 kHz Stereo) und zurück (`tools/eval/make_codec.py`, seit 4.12.) |
+| echt-aac64   | dieselben 8 als M4A (AAC 64 kbit/s, 44,1 kHz Mono), schwache Qualität (seit 4.12.) |
 
 Seit 1.12. übergibt `npm run eval` die Angaben wie die App: Anfangston **mit Oktave**, Taktanzahl,
 und „Überbindungen/Pausen“ nur, wenn die Lösung welche enthält (so würde man es einstellen).
@@ -34,6 +40,11 @@ Frühere Zeilen sind mit älteren Daten entstanden und nur eingeschränkt vergle
 
 | Datum | Version | Testmenge | Tonhöhe | Rhythmus | Takte | Diktate | Tonfolge | Laufzeit/min | Bemerkung |
 |-------|---------|-----------|---------|----------|-------|---------|----------|--------------|-----------|
+| 04.12. | 6d16347 | **echt** | 100 % | 100 % | 100 % | 100 % (8/8) | 100 % | 0,67 s | Kern unverändert seit 83dc31d; Lösungen neu aus dem PDF abgelesen |
+| 04.12. | 6d16347 | echt, zugeschnitten (a, b, c) | 100 % | 100 % | 100 % | 100 % (je 8/8) | 100 % | 0,65 s | `--trim`, Schnitt wie die App (Anfang aufs Raster), siehe unten |
+| 04.12. | 6d16347 | echt, nur 1. Durchgang (d) | 94,0 % | 74,9 % | 56,3 % | 12,5 % (1/8) | 25,0 % | 0,67 s | ein Durchgang reicht nicht |
+| 04.12. | 6d16347 | echt-aac128 | 100 % | 100 % | 100 % | 100 % (8/8) | 100 % | 0,68 s | M4A 128 kbit/s; zugeschnitten a/b/c ebenfalls je 8/8 |
+| 04.12. | 6d16347 | echt-aac64 | 100 % | 97,5 % | 93,8 % | 75,0 % (6/8) | 87,5 % | 0,70 s | echt-3 und echt-7 je 1 Takt falsch |
 | 01.12. | 83dc31d | **echt** | 100 % | 100 % | 100 % | 100 % (8/8) | 100 % | 0,63 s | Entwicklungsdaten! Untertonprüfung, Doppel-Onsets, 4 Takte ohne Überbindungen, Anfangston fest |
 | 01.12. | 83dc31d | synth-profil | 93,0 % | 88,5 % | 84,4 % | 75,0 % | 75,0 % | 1,46 s | neue Menge (Lautsprecher-Färbung) |
 | 01.12. | 83dc31d | synth-leicht | 98,5 % | 97,7 % | 95,8 % | 91,7 % | 91,7 % | 0,56 s | |
@@ -51,6 +62,56 @@ Frühere Zeilen sind mit älteren Daten entstanden und nur eingeschränkt vergle
 | 28.11. | bcbd3e7 | synth-mittel | 99,6 % | 81,9 % | 75,0 % | 56,3 % | 87,5 % | 0,74 s | |
 | 28.11. | bcbd3e7 | synth-schwer | 94,9 % | 49,3 % | 39,7 % | 25,0 % | 37,5 % | 1,05 s | starker Hall/Rauschen, viele Störungen |
 | 28.11. | bcbd3e7 | **synth-holdout** | 96,4 % | 69,2 % | 64,7 % | 50,0 % | 81,3 % | 0,70 s | nicht zum Optimieren benutzt |
+
+### Zuschneiden (4.12., `npm run eval -- echt --trim`)
+
+Fälle: **a** sauber 0,5 s vor dem ersten Melodieton bis 0,5 s nach dem Verklingen des letzten,
+**b** absichtlich mitten in Tönen (Anfang mitten im ersten Ton, Ende 0,4 s nach dem letzten Anschlag),
+**c** genau am ersten Anschlag, **d** nur der erste komplette Durchgang. Zeiten aus der Erkennung der
+ganzen Datei (die Lösungen der echten Diktate haben keine Zeiten). Kennzahl: Diktate komplett richtig.
+
+| Schnitt-Vorbehandlung (App-Schicht) | a sauber | b mitten | c Anschlag | d 1 Durchgang |
+|-------------------------------------|----------|----------|------------|---------------|
+| harter Schnitt | 7/8 | 7/8 | 8/8 | 1/8 |
+| harter Schnitt + 20 ms Ein-/Ausblenden | 7/8 | 7/8 | 8/8 | 1/8 |
+| harter Schnitt + 0,5 s Stille vorn/hinten | 7/8 | 6/8 | 7/8 | 1/8 |
+| **Anfang aufs Analyse-Raster (256 Samples), so schneidet die App** | **8/8** | **8/8** | **8/8** | 1/8 |
+| dasselbe mit M4A 128 kbit/s (echt-aac128) | 8/8 | 8/8 | 8/8 | 1/8 |
+
+Ursache der Fehler ohne Raster (immer Test 3): Der Kern reagiert auf die Lage des Frame-Rasters.
+Die **ganze** Aufnahme um k Samples verschoben (k = 32, 64, …, 224, also 1,5–10 ms): Test 3 ist nur bei
+k = 0 und 192 exakt, sonst 3/4 Takte (d'' in Takt 1 doppelt). Alle anderen Tests sind bei jeder
+Verschiebung exakt. Mit dem Raster sieht die Analyse im Ausschnitt dieselben Frames wie in der ganzen
+Datei. Ein-/Ausblenden und Stille helfen nicht (Stille verschiebt das Raster sogar).
+
+### M4A in Chrome (4.12., Chrome for Testing 158 ohne Bildschirm, Logik wie `decodeFile`)
+
+30 s aus echt-1, mit ffmpeg kodiert, in Chrome dekodiert und mit dem Original verglichen
+(Versatz per Kreuzkorrelation, 22050 Hz).
+
+| Datei | Chrome | Länge | Versatz | Korrelation |
+|-------|--------|-------|---------|-------------|
+| AAC-LC .m4a, 44,1 kHz Mono, 64 kbit/s | ok | 30,000 s | 0 ms | 0,9996 |
+| AAC-LC .m4a, 44,1 kHz Stereo, 128 kbit/s | ok | 30,000 s | 0 ms | 0,9999 |
+| AAC-LC .m4a, 48 kHz Stereo, 256 kbit/s | ok | 30,000 s | 0 ms | 1,0000 |
+| AAC-LC .m4a, 48 kHz Mono, 128 kbit/s | ok | 30,000 s | 0 ms | 1,0000 |
+| AAC-LC .mp4 (nur Ton), 48 kHz Stereo, 128 kbit/s | ok | 30,000 s | 0 ms | 0,9999 |
+| AAC .aac (ADTS, ohne Container) | ok | 30,023 s | 23 ms | 1,0000 |
+| Apple Lossless (ALAC) .m4a | **nicht lesbar** → Meldung | – | – | – |
+| MP3 128 kbit/s (Vergleich) | ok | 30,000 s | 0 ms | 1,0000 |
+
+Chrome wertet die Vorlauf-Angabe (Edit List) von M4A aus: kein Versatz. Dass Chrome unter Windows
+genauso dekodiert, ist eine Vermutung, ungeprüft (Marlo testet).
+
+### Lange Dateien (4.12., Chrome ohne Bildschirm, lokaler Build, ganze Datei ausgewertet)
+
+| Datei (M4A, 128 kbit/s) | Laden + Dekodieren | Auswertung | Speicher nach dem Laden | Spitze bei der Auswertung |
+|-------------------------|--------------------|------------|-------------------------|---------------------------|
+| 10,9 min (11 MB) | 2,1 s | 7,5 s | +0,30 GB | +0,46 GB |
+| 29,8 min (28 MB) | 5,7 s | 20,7 s | +0,59 GB | +1,02 GB |
+
+Speicher = alle Chrome-Prozesse gegenüber der leeren Seite. Beim Analysieren gibt die App den Puffer
+fürs Abspielen frei. Der Ausschnitt verkleinert die Auswertung entsprechend.
 
 ### Entwicklungsschritte (synth-leicht/-mittel/-schwer, Kennzahl „Tonfolge“)
 

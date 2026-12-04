@@ -64,9 +64,27 @@ Jeder Meilenstein endet mit grünen Tests, Push und aktualisiertem `ENTWICKLUNGS
       echtem Klavier im Raum
 - [ ] Klassifikator mit echten Daten nachtrainieren, sobald es mehr davon gibt
 
+## M9 – Computer, M4A, Datei vorbereiten (4.12., `docs/PROMPT-COMPUTER.md`)
+- [x] M4A (AAC) in Chrome nachgewiesen (44,1/48 kHz, Mono/Stereo, 64–256 kbit/s, auch .mp4), `accept` erweitert (4.12.)
+- [x] Verständliche Meldung bei nicht lesbaren Dateien (Dateityp, z. B. Apple Lossless; Vorschlag WAV/MP3) (4.12.)
+- [x] Zuschneiden als reine App-Logik (`src/audio/trim.ts`), Anfang aufs Analyse-Raster, Unit-Tests (4.12.)
+- [x] `npm run eval -- … --trim` (Fälle a–d) und AAC-Testmengen gemessen → `TESTERGEBNISSE.md` (4.12.)
+- [x] Bildschirm „Datei vorbereiten“: Wellenform, Abspielen, Griffe, Zeitfelder, Tastatur, Angaben (4.12.)
+- [x] Computer-Layout, Drag & Drop, Hover/Fokus, geräteneutrale Texte, Manifest `orientation: any` (4.12.)
+- [x] Ende-zu-Ende-Tests `tools/e2e/` (3 Bildschirmgrößen, Fake-Mikrofon), Speicher bei 10/30 min gemessen (4.12.)
+- [ ] **Marlo testet am Windows-PC** (Chrome) mit einer echten M4A-Datei und auf dem S21
+- [ ] Rückmeldung zur Bedienung einarbeiten (z. B. Zoom in der Wellenform, Knopf „Ausschnitt ändern“
+      nach dem Auflösen – nur falls gewünscht)
+
 ## Später / Ideen
 - [ ] Vergleichsmodus: eigene Lösung eingeben, App markiert Fehler
 - [ ] Taktanzahl optional als Hinweis eingeben
+
+## Nächste Verbesserungen am Kern (nur nach Absprache mit Marlo)
+- [ ] **Raster-Empfindlichkeit:** echt-3 kippt bei Verschiebung der Aufnahme um 1,5–10 ms in 6 von 7
+      Fällen (d'' in Takt 1 doppelt, Doppel-Onset). Ziel: Ergebnis unabhängig von der Lage des Frame-Rasters
+      (Messung: `dbg`-Skript mit `samples.subarray(k)`, siehe `TESTERGEBNISSE.md` 4.12.)
+- [ ] Schwache Kompression (AAC 64 kbit/s: 6/8, Test 3 und 7) robuster machen
 
 ## Nächste Verbesserungen (Stand 29.11.)
 - [x] Klassifikator mit den aktuellen Merkmalen neu trainieren (29.11.)
