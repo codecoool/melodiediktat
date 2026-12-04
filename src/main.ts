@@ -1,11 +1,15 @@
-/** Melodiediktat – Oberfläche: Angaben → Aufnahme → Auswertung → Auflösen. */
+/**
+ * Melodiediktat – Oberfläche: Angaben → Aufnahme (oder Datei vorbereiten) → Auswertung → Auflösen.
+ */
 import { registerSW } from 'virtual:pwa-register';
 import { MicrophoneError } from './audio/microphone';
 import { play, stop as stopPlayback, type PlayNote } from './audio/playback';
 import { decodeFile, Recorder, type Recording } from './audio/recorder';
+import { decodeErrorMessage, looksLikeAudio, sniffAudio } from './audio/sniff';
 import { encodeWav } from './audio/wav';
 import { fillSettings, loadStored, store, toSettings, type StoredSettings } from './ui/settings';
 import { mountMicTest } from './ui/mictest';
+import { PrepareScreen } from './ui/prepare';
 import type { WorkerRequest, WorkerResponse } from './worker';
 import './style.css';
 
@@ -17,9 +21,19 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => {
   return el as T;
 };
 
-type Screen = 'setup' | 'record' | 'analyze' | 'done' | 'result';
+const prepare = new PrepareScreen();
+
+type Screen = 'setup' | 'prepare' | 'record' | 'analyze' | 'done' | 'result';
+const SCREENS: readonly Screen[] = ['setup', 'prepare', 'record', 'analyze', 'done', 'result'];
+let current: Screen = 'setup';
 function show(s: Screen): void {
-  for (const id of ['setup', 'record', 'analyze', 'done', 'result'] as const) $(`screen-${id}`).hidden = id !== s;
+  for (const id of SCREENS) $(`screen-${id}`).hidden = id !== s;
+  current = s;
+  // Die Angaben gibt es nur einmal: auf dem Bildschirm „Datei vorbereiten“ werden sie dorthin verschoben
+  const host = $(s === 'prepare' ? 'settings-prep' : 'settings-home');
+  const form = $('settings-form');
+  if (form.parentElement !== host) host.append(form);
+  prepare.setActive(s === 'prepare');
   window.scrollTo(0, 0);
 }
 
@@ -56,24 +70,37 @@ function resetStart(): void {
   store(currentStored());
 }
 keySel.addEventListener('change', resetStart);
+const MISSING_START = 'Bitte zuerst den Anfangston mit Oktave wählen (z. B. e\' = e¹ (E4)).';
 /** Prüft die Pflichtangaben; gibt eine Meldung zurück oder null. */
 function missingSettings(): string | null {
-  return startSel.value === '' ? 'Bitte zuerst den Anfangston mit Oktave wählen (z. B. e\' = e¹ (E4)).' : null;
+  return startSel.value === '' ? MISSING_START : null;
 }
+// Hinweis „Anfangston fehlt“ verschwindet, sobald einer gewählt ist
+startSel.addEventListener('change', () => {
+  for (const id of ['setup-error', 'prep-error']) if (startSel.value && $(id).textContent === MISSING_START) showMessage(id, null);
+});
 
 mountMicTest($('mic-test-body'));
 $('build-id').textContent = `Version ${__BUILD_ID__}`;
 
-function setupError(msg: string | null): void {
-  const el = $('setup-error');
+function showMessage(id: string, msg: string | null): void {
+  const el = $(id);
   el.hidden = !msg;
   el.textContent = msg ?? '';
+}
+function setupError(msg: string | null): void {
+  showMessage('setup-error', msg);
   if (!msg) $('btn-save-error').hidden = true;
 }
+const prepError = (msg: string | null) => showMessage('prep-error', msg);
+/** Fehler dort anzeigen, wo man gerade ist (Startbildschirm oder „Datei vorbereiten“). */
+const screenError = (msg: string | null) => (current === 'prepare' ? prepError(msg) : setupError(msg));
 
 // ---------- Aufnahme ----------
 let recorder: Recorder | null = null;
+/** Was ausgewertet wird bzw. wurde (Aufnahme oder Ausschnitt einer Datei) */
 let recording: Recording | null = null;
+let source: 'mic' | 'file' = 'mic';
 let timer = 0;
 
 $('btn-record').addEventListener('click', async () => {
@@ -108,25 +135,102 @@ $('btn-stop').addEventListener('click', async () => {
   const r = recorder;
   recorder = null;
   recording = await r.stop();
+  source = 'mic';
   void runAnalysis(recording);
 });
 
-$<HTMLInputElement>('file-input').addEventListener('change', async (e) => {
-  const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file) return;
-  setupError(missingSettings());
-  if (missingSettings()) {
+// ---------- Datei laden (Knopf oder Drag & Drop) ----------
+const fileInput = $<HTMLInputElement>('file-input');
+let loading = false;
+
+async function openFile(file: File): Promise<void> {
+  if (loading) return;
+  loading = true;
+  $('loading-toast').hidden = false;
+  screenError(null);
+  try {
+    let rec: Recording;
+    try {
+      rec = await decodeFile(file);
+    } catch {
+      // erneut lesen: decodeAudioData hat die Daten übernommen
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      throw new Error(decodeErrorMessage(file.name, sniffAudio(bytes, file.name)));
+    }
+    if (rec.samples.length < rec.sampleRate * 0.5) throw new Error(`„${file.name}“ enthält keinen oder fast keinen Ton.`);
+    prepare.open(file.name, rec);
+    prepError(null);
+    show('prepare');
+  } catch (e) {
+    screenError(e instanceof Error ? e.message : String(e));
+  } finally {
+    loading = false;
+    $('loading-toast').hidden = true;
+  }
+}
+
+$('drop-zone').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  fileInput.click();
+});
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files?.[0];
+  fileInput.value = '';
+  if (file) void openFile(file);
+});
+
+// Dateien dürfen auf dem Startbildschirm und beim Vorbereiten hineingezogen werden
+const dropAllowed = () => !loading && (current === 'setup' || current === 'prepare');
+const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  document.body.classList.toggle('drop-target', dropAllowed());
+});
+window.addEventListener('dragover', (e) => {
+  if (!hasFiles(e)) return;
+  // auch dort, wo nichts abgelegt werden darf, verhindern, dass der Browser die Datei öffnet
+  e.preventDefault();
+  e.dataTransfer!.dropEffect = dropAllowed() ? 'copy' : 'none';
+});
+window.addEventListener('dragleave', (e) => {
+  if (!hasFiles(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) document.body.classList.remove('drop-target');
+});
+window.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('drop-target');
+  if (!dropAllowed()) return;
+  const files = [...(e.dataTransfer?.files ?? [])];
+  const file = files.find(looksLikeAudio);
+  if (file) void openFile(file);
+  else if (files.length) screenError(`„${files[0]!.name}“ ist keine Audiodatei. Unterstützt werden z. B. WAV, MP3, M4A (AAC) und OGG.`);
+});
+
+// ---------- Datei vorbereiten ----------
+$('btn-prep-other').addEventListener('click', () => fileInput.click());
+$('btn-prep-back').addEventListener('click', () => {
+  prepare.close();
+  setupError(null);
+  show('setup');
+});
+$('btn-analyze').addEventListener('click', () => {
+  const miss = missingSettings();
+  prepError(miss);
+  if (miss) {
     startSel.focus();
     return;
   }
-  try {
-    recording = await decodeFile(file);
-  } catch {
-    setupError('Die Datei konnte nicht gelesen werden. Unterstützt werden z. B. WAV, MP3, M4A, OGG.');
-    return;
-  }
+  const cut = prepare.cut();
+  if (!cut) return;
+  recording = cut;
+  source = 'file';
   void runAnalysis(recording);
 });
 
@@ -155,11 +259,19 @@ function runAnalysis(rec: Recording): Promise<void> {
       }
       worker.terminate();
       if (m.type === 'error') {
-        show('setup');
-        setupError(`Fehler bei der Auswertung: ${m.message}`);
-        $('btn-save-error').hidden = false;
+        if (source === 'file') {
+          show('prepare');
+          prepError(`Fehler bei der Auswertung: ${m.message}`);
+        } else {
+          show('setup');
+          setupError(`Fehler bei der Auswertung: ${m.message}`);
+          $('btn-save-error').hidden = false;
+        }
       } else {
         result = m;
+        const label = source === 'file' ? 'Ausschnitt speichern (WAV)' : 'Aufnahme speichern';
+        $('btn-save-1').textContent = label;
+        $('btn-save-2').textContent = label;
         show('done');
       }
       resolve();
@@ -222,7 +334,10 @@ function saveRecording(): void {
   const p = (n: number) => String(n).padStart(2, '0');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `diktat-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.wav`;
+  a.download =
+    source === 'file'
+      ? `${prepare.name.replace(/\.[^.]*$/, '') || 'datei'}-ausschnitt.wav`
+      : `diktat-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.wav`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
@@ -232,7 +347,9 @@ $('btn-save-2').addEventListener('click', saveRecording);
 const reset = () => {
   stopPlayback();
   result = null;
+  prepare.close();
   resetStart();
+  setupError(null);
   show('setup');
 };
 $('btn-new-1').addEventListener('click', reset);

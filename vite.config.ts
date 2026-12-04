@@ -23,7 +23,7 @@ export default defineConfig({
         description: 'Erkennt Melodien vom Klavier und gibt sie als ABC-Notation aus.',
         lang: 'de',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         background_color: '#11131a',
         theme_color: '#11131a',
         icons: [
